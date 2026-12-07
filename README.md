@@ -24,7 +24,8 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | E | am Kran: mit dem Aufzug in die Rakete · an der gelandeten Rakete oder am SSTO: einsteigen |
 | V | Ansicht wechseln: dritte Person → erste Person (durch die Augen) → zweite Person (Kamera vor der Figur, schaut sie an) |
 | 1 – 6, + / − | Größe aller Planeten: 10×, 30×, 100×, 200×, 500×, 15000× (Start: 15000×, Radius 600 km) |
-| M | Ton an/aus |
+| M | Karte wie in KSP (Tab: andere Mitte) |
+| T | Ton an/aus |
 | Ziehen / Touchpad mit 2 Fingern wischen | Kamera drehen (Doppelklick: zurück; nach kurzer Pause schwenkt sie von selbst zurück, auch im Flug) |
 | Mausrad / Touchpad-Pinch | Abstand der Kamera |
 
@@ -33,6 +34,8 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | Taste | Wirkung |
 |---|---|
 | Shift | Plasma-Schub |
+| Caps Lock | Dauerschub: Triebwerk bleibt an, bis man Caps Lock wieder drückt |
+| M | Karte mit Flugbahn |
 | W / S | Nase runter / hoch |
 | A / D | nach links / rechts |
 | Leertaste | Stufe 1 abtrennen |
@@ -42,6 +45,8 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | N | Notruf: zurück zum Startplatz, Tank voll |
 
 Die Rakete hat zwei Stufen wie in KSP. Stufe 1 hat viel Schub (26) und Treibstoff für 42 Sekunden × Größenfaktor (bei 15000×: etwa 2 Stunden 40 Minuten). Ist sie leer, trennt man sie mit der Leertaste ab; sie fällt herunter und zerschellt. Stufe 2 mit Fenster und Tür hat ein kleines Triebwerk (Schub 15, 80 Sekunden × Größenfaktor, bei 15000×: etwa 5 Stunden) und klappt Landebeine aus. Die Fluganzeige zeigt die Stufe und einen Tankbalken.
+
+**Karte (Taste M, wie in KSP):** Die Kamera fliegt weit hinaus. Die orange Linie zeigt, wohin das Fahrzeug ohne Schub fliegt. **Ap** ist der höchste und **Pe** der tiefste Punkt der Umlaufbahn, 💥 zeigt eine Einschlagstelle. Mit einem Ziel (🎯 oder Autopilot) zeigt die Karte die nächste Annäherung und wo der Zielplanet dann steht. **Tab** wechselt die Mitte: Fahrzeug, die Planeten, die Sonne. Ziehen dreht, das Mausrad zoomt, Doppelklick stellt zurück. Steuern geht in der Karte weiter.
 
 Kamera im Flug (Taste C): **Folgen** hängt hinter dem Triebwerk und schaut in Richtung der Nase. **Ziel** schaut über die Rakete hinweg auf den Zielplaneten, bei der Landung von oben auf den Landeplatz. **Seite** ist die Ansicht schräg von der Seite, wie am Boden. **Auto** (Standard) nimmt „Folgen“ und mit Autopilot „Ziel“, denn beim Bremsen zeigt die Nase vom Planeten weg.
 
@@ -54,6 +59,8 @@ Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Raket
 | Taste | Wirkung |
 |---|---|
 | Shift | Schub |
+| Caps Lock | Dauerschub an/aus |
+| M | Karte mit Flugbahn |
 | A / D | nach links / rechts fliegen (am Boden: lenken) |
 | Q / E | nach links / rechts rollen |
 | S | ab Tempo 45 hochziehen und abheben |
@@ -92,7 +99,8 @@ Auf fremden Planeten trägt die Figur einen Astronautenhelm. Mit **F** setzt sie
 - **Planet aus Rauschen:** Die Höhe kommt aus 3D-Value-Noise mit sechs Oktaven (fBm). Daraus entstehen Meer, Strand, Wiese, Fels und Schnee. Der Zufall hat einen festen Seed (7), deshalb sieht der Planet bei jedem Start gleich aus.
 - **Bäume und Steine:** Nadel- und Laubbäume sowie Steine werden als `InstancedMesh` gezeichnet, je nach Größe bis zu 12 000 Bäume.
 - **Detailstufen:** Um Figur oder Fahrzeug liegt ein feines Geländestück mit Bäumen. Darum folgen drei immer gröbere Ringe (bei 15000× etwa 3 km, 18 km und 100 km groß), danach die grobe Planetenkugel. Jede gröbere Stufe wird im Shader unter die feinere gedrückt, damit nichts durchscheint. Wasser wird in allen Stufen flach gebaut.
-- **Abgas auf drehenden Planeten:** Die Abgas-Teilchen drehen sich mit dem Planeten mit und werden im Zeitraffer des Autopiloten mitverschoben. Deshalb kommt der Düsenstrahl immer aus den Düsen.
+- **Triebwerke:** Der Schub ist als Flamme direkt an den Düsen zu sehen, ohne Abgas-Teilchen.
+- **Karte:** Die Flugbahn wird alle 0,15 Sekunden vorausberechnet (Velocity-Verlet). Dabei wandern die Planeten weiter, und das Fahrzeug wird genauso mit ihnen mitgenommen wie im Spiel. Gezeichnet wird die Bahn relativ zum nächsten Planeten.
 - **Laufen auf der Kugel:** Position und Blickrichtung sind Einheitsvektoren auf der Kugel. Laufen dreht beide um die gemeinsame Achse. Es gibt keine Schwerkraft-Simulation. Die Figur folgt der Bodenhöhe, der Sprung ist eine einfache Wurfparabel.
 - **Licht:** Die Sonne ist ein gerichtetes Licht mit fester Richtung. Der Schattenbereich (90 × 90 Einheiten) folgt der Figur. Sterne und Sonne hängen an einer Gruppe, die mit der Kamera wandert, damit sie immer weit weg wirken.
 - **Figur:** Der Astronaut ist aus Grundformen gebaut, mit Lauf-Animation, Wippen beim Gehen und Blinzeln.

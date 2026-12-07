@@ -38,6 +38,16 @@ canvas{display:block}
 #flight em{font-style:normal;font-weight:700;padding:2px 10px;border-radius:999px}
 #flight em.warn{background:#e8413c;animation:blink .5s steps(2) infinite}
 #flight em.ok{background:#3f9442}
+#flight em.lk{background:#c46a12}
+#mapBar{top:78px;left:50%;transform:translateX(-50%);font-size:15px;white-space:nowrap}
+#mapBar span{display:inline-block;padding:0 7px;border-radius:6px;background:#ffd84a;color:#16203a;font-weight:700}
+#mapUi{position:fixed;inset:0;pointer-events:none}
+.mk{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:700;text-shadow:0 1px 4px #000,0 0 8px #000;margin:-9px 0 0 -6px;padding-left:16px;color:#fff}
+.mk::before{content:'';position:absolute;left:0;top:4px;width:9px;height:9px;border-radius:50%;background:currentColor}
+.mk.me{color:#7dffa0}.mk.me::before{border-radius:2px;transform:rotate(45deg)}
+.mk.ap,.mk.pe{color:#8fd0ff}.mk.hit{color:#ff6a4a}.mk.enc{color:#7dffa0}
+.mk.ghost{color:#c9b8ff}.mk.ghost::before{background:none;border:2px dashed currentColor;width:8px;height:8px;top:3px}
+.mk.sunl{color:#ffd84a}.mk.sunl::before{display:none}
 @keyframes blink{50%{opacity:.35}}
 #flight .pn{font-weight:700;color:#8fd0ff}
 #flight .fuel i{display:inline-block;width:90px;height:12px;margin-left:4px;border-radius:6px;background:rgba(255,255,255,.18);overflow:hidden;vertical-align:middle}
@@ -86,12 +96,14 @@ canvas{display:block}
   <b>Leertaste</b> springen<br>
   <b>F</b> Flagge setzen (fremder Planet)<br>
   <b>Shift</b> rennen<br>
-  <b>M</b> Ton an/aus<br>
+  <b>M</b> Karte (Tab: andere Mitte)<br>
+  <b>T</b> Ton an/aus<br>
   <b>Ziehen</b> Kamera drehen (Touchpad: 2 Finger)<br>
   <b>Mausrad</b> Kamera-Abstand (Touchpad: Pinch)
   </div>
   <div id="helpFly" class="hide">
   <b>Shift</b> Plasma-Schub<br>
+  <b>Caps Lock</b> Dauerschub an/aus<br>
   <b>W</b> Nase runter<br>
   <b>S</b> Nase hoch<br>
   <b>A / D</b> links / rechts<br>
@@ -100,13 +112,16 @@ canvas{display:block}
   <b>C</b> Kamera wechseln<br>
   <b>E</b> aussteigen (gelandet)<br>
   <b>N</b> Notruf: zurück zum Startplatz<br>
-  <b>M</b> Ton an/aus<br>
+  <b>M</b> Karte (Tab: andere Mitte)<br>
+  <b>T</b> Ton an/aus<br>
   <b>Ziehen</b> Kamera drehen (Touchpad: 2 Finger)<br>
   <b>Mausrad</b> Kamera-Abstand (Touchpad: Pinch)<br>
   <span style="opacity:.8">Sanft landen: Tempo unter 12!</span>
   </div>
   <div id="helpPlane" class="hide">
   <b>Shift</b> Schub<br>
+  <b>Caps Lock</b> Dauerschub an/aus<br>
+  <b>M</b> Karte<br>
   <b>A / D</b> nach links / rechts (auch am Boden)<br>
   <b>S</b> ab Tempo 45: hochziehen<br>
   <b>W / S</b> Nase runter / hoch<br>
@@ -126,12 +141,15 @@ canvas{display:block}
   <b>Q / E</b> drehen<br>
   <b>Leertaste</b> VTOL aus<br>
   <b>L</b> Landeautomatik<br>
+  <b>M</b> Karte<br>
   <b>C</b> Kamera wechseln<br>
   <b>F</b> aussteigen (gelandet)<br>
   <b>N</b> Notruf: zurück nach Hause
   </div>
 </div>
 <div id="labels"></div>
+<div id="mapUi" class="hide"></div>
+<div id="mapBar" class="panel hide"></div>
 <div id="flight" class="panel hide"></div>
 <div id="reticle" class="hide"></div>
 <div id="hint" class="panel hide"></div>
@@ -310,7 +328,7 @@ function placeSunAndOrbits(){
   sunG.position.copy(sunPos);sunG.scale.setScalar(sunScale());
   orbitG.position.copy(sunPos);orbitG.scale.setScalar(k);moonOrbitG.scale.setScalar(k);
   orbitG.quaternion.copy(homeQ);moonOrbitG.quaternion.copy(homeQ);
-  orbitMat.opacity=.35*starMat.opacity;
+  orbitMat.opacity=mapOn?.75:.35*starMat.opacity;
 }
 
 // ---------- Die Spielfigur ----------
@@ -451,7 +469,6 @@ function makeParticles(n,blending){
     }
   };
 }
-const plasma=makeParticles(1600,THREE.AdditiveBlending);
 const fire=makeParticles(700,THREE.AdditiveBlending);
 const smoke=makeParticles(900,THREE.NormalBlending);
 
@@ -1106,9 +1123,23 @@ function boom(big){
 const keys={};
 const map={KeyW:'w',ArrowUp:'w',KeyA:'a',ArrowLeft:'a',KeyS:'s',ArrowDown:'s',KeyD:'d',ArrowRight:'d',KeyQ:'q',KeyE:'e',KeyX:'down',Space:'jump',ShiftLeft:'run',ShiftRight:'run'};
 const caps={w:'kW',a:'kA',s:'kS',d:'kD',q:'kQ',e:'kE',run:'kShift'};
-let wantE=false, wantF=false;   // E: einsteigen / Rakete aussteigen · F: SSTO aussteigen
+let wantE=false, wantF=false;
+// Caps Lock: Triebwerk bleibt an, bis man Caps Lock wieder drückt. Auf dem Mac kommt beim Einschalten nur keydown
+// und beim Ausschalten nur keyup – deshalb zählt der Wechsel des Caps-Lock-Zustands, nicht die Taste selbst.
+let thrLock=false, capsState=null;
+const burnKey=()=>!!keys.run||thrLock;
+function capsEvt(e){
+  if(!e.getModifierState)return;
+  const s=e.getModifierState('CapsLock');
+  if(e.code!=='CapsLock'){capsState=s;return;}
+  if(s===capsState)return;capsState=s;
+  if(mode!=='fly'||AP.on||!veh.alive||(veh===PL&&PL.vtol))return;
+  thrLock=!thrLock;hint(thrLock?'🔒 <b>Caps Lock</b> Triebwerk bleibt an':'🔓 Dauerschub aus');hintTimer=2;
+}   // E: einsteigen / Rakete aussteigen · F: SSTO aussteigen
 function setKey(e,on){const k=map[e.code];if(!k)return;e.preventDefault();keys[k]=on;if(caps[k])document.getElementById(caps[k]).classList.toggle('on',on);}
 addEventListener('keydown',e=>{
+  capsEvt(e);
+  if(e.code==='Tab')e.preventDefault();
   if(!e.repeat){
     if(e.code==='KeyV'&&mode==='walk'){
       if(firstPerson){firstPerson=false;secondPerson=true;}else if(secondPerson)secondPerson=false;else firstPerson=true;
@@ -1120,20 +1151,25 @@ addEventListener('keydown',e=>{
     if(e.code==='KeyL'&&mode==='fly') toggleAP();
     if(e.code==='KeyC'&&mode==='fly') cycleCam();
     if(e.code==='Space'&&mode==='fly'){if(veh===PL)toggleVtol();else stage();}
-    if(e.code==='KeyM'){muted=!muted;if(master)master.gain.value=muted?0:.55;}
+    if(e.code==='KeyT'){muted=!muted;if(master)master.gain.value=muted?0:.55;hint(muted?'🔇 Ton aus':'🔊 Ton an');hintTimer=1.5;}
+    if(e.code==='KeyM') toggleMap();
+    if(e.code==='Tab'&&mapOn){e.preventDefault();mapCycle();}
     if(e.key==='+'||e.code==='NumpadAdd') setSize(sizeIdx+1);
     if(e.key==='-'||e.code==='NumpadSubtract') setSize(sizeIdx-1);
     const n=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'].indexOf(e.code); if(n>=0) setSize(n);
   }
   setKey(e,true);
 });
-addEventListener('keyup',e=>setKey(e,false));
+addEventListener('keyup',e=>{capsEvt(e);setKey(e,false);});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;document.querySelectorAll('.k').forEach(x=>x.classList.remove('on'));});
 // Kamera drehen: Touchpad mit zwei Fingern wischen oder mit Maus/Touchpad ziehen. Zoomen: Pinch (Touchpad) oder Mausrad.
 // Doppelklick stellt zurück; nach einer kurzen Pause schwenkt die Kamera von selbst zurück.
 let orbYaw=0, orbPitch=0, orbIdle=9, dragging=false, dragX=0, dragY=0;
-function orbit(dx,dy){orbYaw-=dx*.006;orbPitch=clamp(orbPitch+dy*.006,-1.1,1.1);orbIdle=0;}
+function orbit(dx,dy){
+  if(mapOn){mapYaw-=dx*.006;mapPitch=clamp(mapPitch+dy*.006,-1.45,1.45);return;}
+ orbYaw-=dx*.006;orbPitch=clamp(orbPitch+dy*.006,-1.1,1.1);orbIdle=0;}
 function zoom(d){
+  if(mapOn){mapDist=clamp(mapDist*Math.exp(d*.0015),30,4e8);return;}
   if(mode==='fly'&&veh.kind==='plane') planeDist=clamp(planeDist+d*.02,12,90);
   else if(mode==='fly'||mode==='dead') rocketDist=clamp(rocketDist+d*.02,10,90);
   else camDist=clamp(camDist+d*.01,5,30);
@@ -1148,7 +1184,7 @@ addEventListener('wheel',e=>{
 renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragX=e.clientX;dragY=e.clientY;});
 addEventListener('pointermove',e=>{if(!dragging)return;orbit(e.clientX-dragX,e.clientY-dragY);dragX=e.clientX;dragY=e.clientY;});
 addEventListener('pointerup',()=>{dragging=false;});
-renderer.domElement.addEventListener('dblclick',()=>{orbYaw=orbPitch=0;});
+renderer.domElement.addEventListener('dblclick',()=>{if(mapOn){mapFace();mapDist=mapDefault(mapTgt);}else orbYaw=orbPitch=0;});
 const start=document.getElementById('start');
 start.addEventListener('click',()=>{start.classList.add('hide');window.focus();initAudio();if(AC&&AC.state==='suspended')AC.resume();});
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);updatePtScale();});
@@ -1190,13 +1226,13 @@ const fmtDist=m=>m>=1000?(m/1000).toFixed(m<10000?1:0)+' km':Math.round(m)+' m';
 function updateLabels(){
   const W=innerWidth,H=innerHeight,near=where();
   PLANETS.forEach((pl,i)=>{
-    const e=labels[i],dist=cam.position.distanceTo(pl.c)-pl.R;
-    if((pl===near&&dist<pl.R*.8)||dist<0||hidden(pl)){e.style.display='none';return;}
+    const e=labels[i],dist=(mapOn?focus:cam.position).distanceTo(pl.c)-pl.R;
+    if((!mapOn&&pl===near&&dist<pl.R*.8)||(!mapOn&&dist<0)||hidden(pl)){e.style.display='none';return;}
     tmp.copy(pl.c).project(cam);
     if(tmp.z>1||Math.abs(tmp.x)>1.1||Math.abs(tmp.y)>1.1){e.style.display='none';return;}
     e.style.display='block';
     e.style.transform=`translate(${(tmp.x+1)/2*W}px,${(1-tmp.y)/2*H}px)`;
-    const t=(pl===aimPl?'🎯 ':'')+pl.name+' · '+fmtDist(dist);if(e.textContent!==t)e.textContent=t;
+    const t=(pl===aimPl?'🎯 ':'')+pl.name+(dist>0?' · '+fmtDist(dist):'');if(e.textContent!==t)e.textContent=t;
     e.classList.toggle('aim',pl===aimPl||(AP.on&&pl===AP.pl));
   });
 }
@@ -1420,8 +1456,8 @@ function updateRocket(dt){
   const thr=v.stage===1?S1_THRUST:S2_THRUST, fk=v.stage===1?'fuel1':'fuel2';
   const pl=nearest(v.pos);
   if(!apOn){
-  v.thrust=!!keys.run&&v[fk]>0;
-  if(keys.run&&v[fk]<=0&&!v.emptyHint){
+  v.thrust=burnKey()&&v[fk]>0;
+  if(burnKey()&&v[fk]<=0&&!v.emptyHint){
     v.emptyHint=1;hintTimer=4;
     hint(v.stage===1?'Stufe 1 ist leer! <b>Leertaste</b>: abtrennen':'⛽ Tank leer! <b>N</b> Notruf zurück');
   }
@@ -1498,8 +1534,8 @@ function planeEmpty(){
 }
 function updatePlane(dt){
   const v=PL,pl=nearest(v.pos);
-  v.thrust=!!keys.run&&!v.vtol&&v.fuel>0;
-  if(keys.run&&!v.vtol&&v.fuel<=0) planeEmpty();
+  v.thrust=burnKey()&&!v.vtol&&v.fuel>0;
+  if(burnKey()&&!v.vtol&&v.fuel<=0) planeEmpty();
   v.lift=0;
   if(AP.on&&v.landed)apOff('🤖 Gelandet auf '+v.pl.name+'! <b>F</b> aussteigen');
   if(AP.on){
@@ -1692,7 +1728,7 @@ function respawn(){
 function rescue(){
   apOff();
   if(veh===RK)resetRocket();else resetPlane();
-  snapCam=true;plasma.clear();updatePatch(veh.pos,true);
+  snapCam=true;updatePatch(veh.pos,true);
   hint('📡 Notruf: zurück zu Hause');hintTimer=2.5;updateInfo();
 }
 
@@ -1749,6 +1785,158 @@ function updateSky(){
   if(pl.shell)pl.shell.material.uniforms.uAlpha.value=1-t;
 }
 
+// ---------- Karte (Taste M, wie in KSP) ----------
+// Die Kamera fliegt weit hinaus. Die Flugbahn wird vorausberechnet: mit Schwerkraft, den wandernden
+// Planeten und genau so, wie das Spiel Fahrzeuge mit den Planeten mitnimmt.
+let mapOn=false, mapYaw=.6, mapPitch=.75, mapDist=1e6, mapDistS=1e6, mapTgt=0, mapBlend=1, trT=0;
+const mapC=new V(), mapFrom=new V(), mapUi=document.getElementById('mapUi'), mapBar=document.getElementById('mapBar');
+function mapMarker(cls,html){const e=document.createElement('div');e.className='mk '+cls;e.innerHTML=html;e.style.display='none';mapUi.appendChild(e);return e;}
+const mkVeh=mapMarker('me',''), mkAp=mapMarker('ap','Ap'), mkPe=mapMarker('pe','Pe'), mkHit=mapMarker('hit','💥 Einschlag'),
+  mkEnc=mapMarker('enc',''), mkGhost=mapMarker('ghost',''), mkSun=mapMarker('sunl','☀️ Sonne');
+const MAP_N=PLANETS.length+2;   // 0 = Fahrzeug/Figur, 1… = Planeten, letzter = Sonne
+function mapName(i){return i===0?(mode==='fly'?(veh===RK?'Rakete':'SSTO'):'Figur'):i<=PLANETS.length?PLANETS[i-1].name:'Sonne';}
+function mapPos(i,out){return i===0?out.copy(focus):i<=PLANETS.length?out.copy(PLANETS[i-1].c):out.copy(sunPos);}
+function mapDefault(i){
+  if(i===0){const pl=nearest(focus);return Math.max(pl.R*4.5,focus.distanceTo(pl.c)*2.4);}
+  if(i<=PLANETS.length)return PLANETS[i-1].R*6;
+  return 210*1000*orbScale()*2.6;
+}
+function mapFace(){
+  const pl=nearest(focus),d=tmp.copy(focus).sub(pl.c).normalize().addScaledVector(ON,.9).normalize();
+  mapPitch=clamp(Math.asin(clamp(d.dot(ON),-1,1)),-1.45,1.45);mapYaw=Math.atan2(d.dot(OE2),d.dot(OE1));
+}
+function toggleMap(){
+  mapOn=!mapOn;mapUi.classList.toggle('hide',!mapOn);mapBar.classList.toggle('hide',!mapOn);
+  if(mapOn){mapTgt=0;mapFace();mapDist=mapDistS=mapDefault(0);mapBlend=1;mapC.copy(focus);trT=0;mapBarText();}
+  else{trLine.visible=false;snapCam=true;}
+}
+function mapCycle(){
+  mapFrom.copy(mapC);mapBlend=0;mapTgt=(mapTgt+1)%MAP_N;if(mapTgt===0)mapFace();mapDist=mapDefault(mapTgt);mapBarText();
+}
+function mapBarText(){mapBar.innerHTML=`🗺️ <b>Karte</b> · Mitte: ${mapName(mapTgt)} · <span>M</span> zurück · <span>Tab</span> andere Mitte · Ziehen drehen · Rad zoomen`;}
+function mapCam(dt){
+  mapPos(mapTgt,tmp);
+  mapBlend=Math.min(1,mapBlend+dt*1.5);const b=mapBlend*mapBlend*(3-2*mapBlend);
+  mapC.lerpVectors(mapFrom,tmp,b);
+  mapDistS=Math.exp(Math.log(mapDistS)+(Math.log(mapDist)-Math.log(mapDistS))*Math.min(1,dt*6));
+  const cp=Math.cos(mapPitch);
+  cam.position.copy(mapC).addScaledVector(OE1,cp*Math.cos(mapYaw)*mapDistS).addScaledVector(OE2,cp*Math.sin(mapYaw)*mapDistS).addScaledVector(ON,Math.sin(mapPitch)*mapDistS);
+  cam.up.copy(ON);cam.lookAt(mapC);cam.updateMatrixWorld();
+}
+
+// Flugbahn
+// Wie in KSP in Abschnitten: jeder Punkt gehört zum nächsten Planeten und wird relativ zu ihm gezeichnet
+const TR_N=1500, trRel=new Float32Array(TR_N*3), trBody=new Int8Array(TR_N);
+const trPos=new Float32Array(TR_N*6), trCol=new Float32Array(TR_N*6), trGeo=new THREE.BufferGeometry();
+trGeo.setAttribute('position',new THREE.BufferAttribute(trPos,3));trGeo.setAttribute('color',new THREE.BufferAttribute(trCol,3));trGeo.setDrawRange(0,0);
+const trLine=new THREE.LineSegments(trGeo,new THREE.LineBasicMaterial({vertexColors:true,fog:false}));
+trLine.frustumCulled=false;trLine.visible=false;scene.add(trLine);
+const TR_COL=[[1,.65,.23],[.76,.48,1],[.31,.85,1],[.5,1,.55]];
+const SC=[PLANETS.map(()=>new V()),PLANETS.map(()=>new V())], SQ=[PLANETS.map(()=>new THREE.Quaternion()),PLANETS.map(()=>new THREE.Quaternion())];
+const _hq=new THREE.Quaternion(),_hh=new V(),_sp=new V(),_qb=new THREE.Quaternion(),_dq=new THREE.Quaternion();
+// Lage aller Planeten (und der Sonne) zur Zeit t – wie setOrbits, nur ohne etwas zu verändern
+function statesAt(t,C,Q){
+  _hq.setFromAxisAngle(ON,-2*Math.PI*t/ORB[0].spin);orbAt(ORB[0],t,_hh);
+  C[0].set(0,0,0);Q[0].identity();
+  for(let i=1;i<PLANETS.length;i++){
+    const o=ORB[i];orbAt(o,t,C[i]);if(!o.moon)C[i].sub(_hh);C[i].applyQuaternion(_hq);
+    Q[i].copy(_hq).multiply(_qb.setFromAxisAngle(ON,2*Math.PI*t/o.spin+i));
+  }
+  return _sp.copy(_hh).negate().applyQuaternion(_hq);
+}
+const TR={n:0,hit:false,ap:new V(),pe:new V(),apOk:false,peOk:false,apAlt:0,peAlt:0,end:new V(),endB:0,enc:new V(),encB:0,ghost:new V(),ghostB:0,ghostOk:false,encD:0,tgt:null,apB:0};
+const _tp=new V(),_tv=new V(),_tg=new V(),_tr=new V(),_tx=new V();
+function gravAt(C,p,out){
+  out.set(0,0,0);
+  for(let i=0;i<PLANETS.length;i++){_tx.subVectors(C[i],p);const r2=_tx.lengthSq(),r=Math.sqrt(r2);out.addScaledVector(_tx,PLANETS[i].g*PLANETS[i].R*PLANETS[i].R/(r2*r));}
+  return out;
+}
+function bodyOf(p,C){let nb=0,nd=1e18;for(let i=0;i<PLANETS.length;i++){const d=p.distanceTo(C[i])-PLANETS[i].R;if(d<nd){nd=d;nb=i;}}return nb;}
+function predict(){
+  const v=veh,ref=nearest(v.pos),ri=PLANETS.indexOf(ref),mu=ref.g*ref.R*ref.R;
+  _tp.copy(v.pos);_tv.copy(v.vel);
+  const rl=_tp.distanceTo(ref.c),sp=_tv.length(),en=sp*sp/2-mu/rl;
+  const bound=en<0;let T;
+  if(bound){const a=-mu/(2*en);T=Math.min(2*Math.PI*Math.sqrt(a*a*a/mu)*1.03,8e4);}else T=1.5e4;
+  const tgt=AP.on?AP.pl:aimPl, ti=tgt?PLANETS.indexOf(tgt):-1;
+  let t=orbT,cur=0,n=0,rec=-1e9,steps=0,minR=1e18,maxR=0,encD=1e18,first=true,lastB=ri,patches=1;
+  statesAt(t,SC[0],SQ[0]);gravAt(SC[0],_tp,_tg);
+  const add=b=>{_tr.copy(_tp).sub(SC[cur][b]);trRel[n*3]=_tr.x;trRel[n*3+1]=_tr.y;trRel[n*3+2]=_tr.z;trBody[n]=b;n++;};
+  add(ri);TR.hit=false;
+  const spacing=T/(TR_N-2);
+  while(t-orbT<T&&steps<9000&&n<TR_N-1){
+    const C0=SC[cur],Q0=SQ[cur],C1=SC[1-cur],Q1=SQ[1-cur];
+    // Schrittweite: nah an einem Planeten fein, weit draußen grob
+    const nb=bodyOf(_tp,C0),nd=_tp.distanceTo(C0[nb])-PLANETS[nb].R;
+    const h=Math.max(.05,Math.min(spacing,.008*(nd+PLANETS[nb].R)/(_tv.length()+1),.25*(nd+5)/(_tv.length()+1)));
+    t+=h;steps++;
+    const sun=statesAt(t,C1,Q1);
+    // mitnehmen wie im Spiel: bis 2 Radien mitdrehen, sonst mitschieben
+    if(_tp.distanceTo(C0[nb])<PLANETS[nb].R*2){
+      _dq.copy(Q1[nb]).multiply(_qb.copy(Q0[nb]).invert());
+      _tp.sub(C0[nb]).applyQuaternion(_dq).add(C1[nb]);_tv.applyQuaternion(_dq);
+    }else _tp.add(_tr.copy(C1[nb]).sub(C0[nb]));
+    // Velocity-Verlet: halber Stoß, Schritt, neue Schwerkraft, halber Stoß
+    _tv.addScaledVector(_tg,h/2);_tp.addScaledVector(_tv,h);gravAt(C1,_tp,_tg);_tv.addScaledVector(_tg,h/2);
+    cur=1-cur;
+    const C=SC[cur],nb2=bodyOf(_tp,C);
+    // Abschnitt wechseln erst, wenn der neue Planet deutlich näher ist (sonst springt es hin und her)
+    let b=lastB;if(nb2!==lastB&&_tp.distanceTo(C[nb2])-PLANETS[nb2].R<.8*(_tp.distanceTo(C[lastB])-PLANETS[lastB].R))b=nb2;
+    let hit=_tp.distanceTo(sun)<SUN_R*sunScale();
+    for(let i=0;i<PLANETS.length&&!hit;i++)if(_tp.distanceTo(C[i])<PLANETS[i].R)hit=true;
+    if(b!==ri)first=false;
+    if(first){
+      const r=_tp.distanceTo(C[ri]);
+      if(r<minR){minR=r;TR.pe.copy(_tp).sub(C[ri]);}
+      if(r>maxR){maxR=r;TR.ap.copy(_tp).sub(C[ri]);}
+    }
+    if(ti>=0&&ti!==ri){const d=_tp.distanceTo(C[ti]);if(d<encD){encD=d;TR.enc.copy(_tp).sub(C[b]);TR.encB=b;TR.ghostOk=b!==ti;TR.ghost.copy(C[ti]).sub(C[b]);TR.ghostB=b;}}
+    if(hit){add(b);TR.hit=true;TR.end.copy(_tr);TR.endB=b;break;}
+    if(b!==lastB){if(++patches>3)break;add(b);rec=t;lastB=b;}
+    else if(t-rec>=spacing){add(b);rec=t;}
+  }
+  if(!TR.hit&&patches<=3)add(lastB);
+  TR.n=n;TR.ri=ri;TR.tgt=ti>=0&&ti!==ri?tgt:null;TR.encD=encD-(tgt?tgt.R:0);
+  TR.apOk=bound&&first&&!TR.hit&&maxR>rl*1.001;TR.apAlt=maxR-ref.R;
+  TR.peOk=!TR.hit&&minR<rl*.999&&minR<maxR;TR.peAlt=minR-ref.R;
+}
+// Linie aus den Abschnitten bauen (jedes Bild, weil die Planeten weiterwandern)
+function drawTrajectory(){
+  trLine.position.copy(focus);
+  let m=0,k=0;
+  for(let i=1;i<TR.n;i++){
+    if(trBody[i]!==trBody[i-1]){k++;continue;}
+    const c=PLANETS[trBody[i]].c,col=TR_COL[k%TR_COL.length];
+    for(const j of [i-1,i]){
+      trPos[m*3]=trRel[j*3]+c.x-focus.x;trPos[m*3+1]=trRel[j*3+1]+c.y-focus.y;trPos[m*3+2]=trRel[j*3+2]+c.z-focus.z;
+      trCol[m*3]=col[0];trCol[m*3+1]=col[1];trCol[m*3+2]=col[2];m++;
+    }
+  }
+  trGeo.setDrawRange(0,m);trGeo.attributes.position.needsUpdate=true;trGeo.attributes.color.needsUpdate=true;
+}
+function placeMk(e,p,txt){
+  tmp2.copy(p).project(cam);
+  if(tmp2.z>1||Math.abs(tmp2.x)>1.05||Math.abs(tmp2.y)>1.05){e.style.display='none';return;}
+  e.style.display='block';
+  e.style.transform=`translate(${(tmp2.x+1)/2*innerWidth}px,${(1-tmp2.y)/2*innerHeight}px)`;
+  if(txt!==undefined&&e.dataset.t!==txt){e.dataset.t=txt;e.innerHTML=txt;}
+}
+function updateMap(dt){
+  const flying=mode==='fly'&&veh.alive&&!veh.landed;
+  trT-=dt;
+  if(flying&&trT<=0){predict();trT=.15;}
+  trLine.visible=flying;
+  if(flying)drawTrajectory();
+  placeMk(mkVeh,focus,mapName(0));
+  placeMk(mkSun,sunPos);
+  const show=(e,ok,p,bi,txt)=>{if(ok)placeMk(e,tmp.copy(PLANETS[bi].c).add(p),txt);else e.style.display='none';};
+  show(mkAp,flying&&TR.apOk,TR.ap,TR.ri,'Ap '+fmtDist(TR.apAlt));
+  show(mkPe,flying&&TR.peOk,TR.pe,TR.ri,'Pe '+(TR.peAlt<0?'unter dem Boden':fmtDist(TR.peAlt)));
+  show(mkHit,flying&&TR.hit,TR.end,TR.endB,'💥 Einschlag');
+  show(mkEnc,flying&&!!TR.tgt,TR.enc,TR.encB,'🎯 '+(TR.tgt?TR.tgt.name:'')+': '+fmtDist(Math.max(0,TR.encD)));
+  show(mkGhost,flying&&!!TR.tgt&&TR.ghostOk,TR.ghost,TR.ghostB,(TR.tgt?TR.tgt.name:'')+' dann');
+}
+
 // ---------- Spielschleife ----------
 let beaconT=0;
 let chaseK=0;
@@ -1773,23 +1961,6 @@ function zielView(dt,c,dist){
   back.copy(c).addScaledVector(zDir,-dist).addScaledVector(zUp,dist*.35);
 }
 const camUpV=new V(), center=new V(), back=new V(), focus=new V(), camQ=new THREE.Quaternion();
-function emitPlasma(origin,dir,baseVel,n){
-  for(let i=0;i<n;i++){
-    const w=tmp2.copy(dir).multiplyScalar(-(30+Math.random()*12)).add(baseVel).addScaledVector(randDir(),3.5);
-    plasma.spawn(origin,w,.35+Math.random()*.3,[.55,.8,1],[.45,.15,.95],1.0,3.4,.32,1.4,0);
-  }
-}
-// Staubwolke, wenn das Plasma auf den Boden trifft
-function groundDust(pos,dirT,dt){
-  const pl=nearest(pos),dir=axis.copy(pos).sub(pl.c).normalize(),alt=pos.distanceTo(pl.c)-solidR(pl,dir);
-  if(alt>=10||dirT.dot(dir)<=.5) return;
-  buoyC.copy(pl.c);
-  const gp=look.copy(dir).multiplyScalar(solidR(pl,dir)+.4).add(pl.c);
-  for(let i=0;i<Math.round(dt*90);i++){
-    const t=randDir();t.addScaledVector(dir,-t.dot(dir)).normalize();
-    smoke.spawn(gp,t.multiplyScalar(8+Math.random()*8).addScaledVector(dir,1.5),1.2+Math.random(),[.78,.74,.68],[.55,.52,.5],1.5,6,.55*(1-alt/10),1.2,0);
-  }
-}
 const _ld=new V();
 // Einen Punkt mit seinem Planeten mitnehmen: in der Nähe (bis 2 Radien) mitdrehen, weiter draußen nur mitschieben
 function carryAt(pl,p,vel,q,force){
@@ -1816,8 +1987,8 @@ function updateOrbits(dt){
   // Plasma, Feuer und Rauch genauso mitnehmen wie das Fahrzeug, sonst bleiben sie zurück
   const fp=nearest(focus);
   if(focus.distanceTo(fp.c)<fp.R*2){
-    plasma.carry(fp.c0,fp.dq,fp.c);fire.carry(fp.c0,fp.dq,fp.c);smoke.carry(fp.c0,fp.dq,fp.c);
-  }else{plasma.shift(fp.dc);fire.shift(fp.dc);smoke.shift(fp.dc);}
+    fire.carry(fp.c0,fp.dq,fp.c);smoke.carry(fp.c0,fp.dq,fp.c);
+  }else{fire.shift(fp.dc);smoke.shift(fp.dc);}
   buoyC.copy(fp.c);
   carryAt(fp,flash.position);carryAt(fp,boomLight.position);
   if(mode==='dead'){carryAt(fp,boomAt);carryAt(fp,camPos);carryAt(fp,lastTarget);}
@@ -1844,7 +2015,7 @@ function frame(now){
   // im Zeitraffer fliegt das Fahrzeug mehrere Schritte pro Bild: die Teilchen um den zusätzlichen Weg mitnehmen
   if(mode==='fly'&&AP.on&&AP.warpN>1){
     const ex=tmp.copy(veh.vel).multiplyScalar(dt*(AP.warpN-1));
-    plasma.shift(ex);fire.shift(ex);smoke.shift(ex);
+    fire.shift(ex);smoke.shift(ex);
   }
   // Fahrzeuge zeichnen, Plasma ausstoßen
   rocket.g.position.copy(RK.pos);rocket.g.quaternion.copy(RK.q);
@@ -1854,28 +2025,22 @@ function frame(now){
   const rf=RK.stage===1?rocket.flame:rocket.flame2;
   rocket.flame.visible=burnR&&RK.stage===1;rocket.flame2.visible=burnR&&RK.stage===2;
   ssto.flames.forEach(f=>f.visible=burnP);ssto.lifts.forEach(f=>f.visible=liftP);
+  if(mode!=='fly'||AP.on||!veh.alive)thrLock=false;
   rocket.light.intensity+=((burnR?3.2:0)-rocket.light.intensity)*Math.min(1,dt*12);
   ssto.light.intensity+=((burnP||liftP?3:0)-ssto.light.intensity)*Math.min(1,dt*12);
-  const n=Math.round(dt*320);
   if(burnR){
     rf.scale.set(1,.85+Math.random()*.35,1);
     nose.set(0,1,0).applyQuaternion(RK.q);
-    emitPlasma(tmp.copy(RK.pos).addScaledVector(nose,.1),nose,RK.vel,RK.stage===1?n:Math.ceil(n*.55));
-    groundDust(RK.pos,nose,dt);
   }
   if(liftP){
     vy.set(0,1,0).applyQuaternion(PL.q);
     ssto.lifts.forEach(f=>f.scale.set(1,(.5+PL.lift*.8)*(.85+Math.random()*.35),1));
-    for(const e of ssto.liftEmit)emitPlasma(tmp3.copy(e).applyQuaternion(PL.q).add(PL.pos),vy,PL.vel,Math.ceil(n*(.15+PL.lift*.35)));
-    groundDust(PL.pos,vy,dt);
   }
   if(burnP){
     ssto.flames.forEach(f=>f.scale.set(1,1,.85+Math.random()*.35));
-    vz.set(0,0,1).applyQuaternion(PL.q);
-    for(const e of ssto.emit)emitPlasma(tmp3.copy(e).applyQuaternion(PL.q).add(PL.pos),vz,PL.vel,Math.ceil(n/2));
   }
   if(thrustGain)thrustGain.gain.setTargetAtTime((burnR||burnP)&&!muted?.32:liftP&&!muted?.12+.2*PL.lift:0,AC.currentTime,.05);
-  plasma.update(dt);fire.update(dt);smoke.update(dt);
+  fire.update(dt);smoke.update(dt);
   updateDebris(dt);updateDropped(dt);waveFlags(now);
   hero.helmet.visible=cur!==HOME;
   if(mode!=='board') cabin.position.y+=(0-cabin.position.y)*Math.min(1,dt*1.5);
@@ -1951,6 +2116,7 @@ function frame(now){
     want.copy(camPos);
     placeCam(dt,want,lastTarget,boomAt,tmp3.copy(boomAt).sub(fpl.c).normalize(),2);
   }
+  if(mapOn){mapCam(dt);updateMap(dt);}
   snapCam=false;
   orbIdle+=dt;
   if(orbIdle>2.5&&!dragging&&(orbYaw||orbPitch)){
@@ -1961,7 +2127,7 @@ function frame(now){
 
   // Flug-Anzeige
   computeAim();
-  const showRet=mode==='fly'&&!veh.landed&&!AP.on;
+  const showRet=mode==='fly'&&!veh.landed&&!AP.on&&!mapOn;
   reticle.classList.toggle('hide',!showRet);
   if(showRet){
     tmp.copy(veh.pos).addScaledVector(vehFwd(veh,tmp2),1e5).project(cam);
@@ -1975,7 +2141,7 @@ function frame(now){
     const fu=veh===RK?(RK.stage===1?RK.fuel1/S1F():RK.fuel2/S2F()):PL.fuel/PF();
     flightEl.innerHTML=`<span>Tempo <b>${sp.toFixed(0)}</b></span><span>Höhe <b>${fmtDist(alt)}</b></span>`+
       `<span class="fuel${fu<.2?' low':''}">${veh===RK?'Stufe '+RK.stage:'Tank'} <i><u style="width:${(fu*100).toFixed(1)}%"></u></i></span>`+
-      (veh===PL&&PL.vtol&&!AP.on?'<em class="vt">VTOL</em>':'')+`<span class="pn">${pl.name}</span>`+
+      (veh===PL&&PL.vtol&&!AP.on?'<em class="vt">VTOL</em>':'')+(thrLock?'<em class="lk">🔒 Dauerschub</em>':'')+`<span class="pn">${pl.name}</span>`+
       (AP.on?`<em class="ap">🤖 Autopilot → ${AP.pl.name}${apWarp(veh)>1?' ⏩ '+apWarp(veh)+'×':''}</em>`:!veh.landed?`<span class="aim">🎯 ${aimPl?aimPl.name:'–'} <small>L landen</small></span>`:'')+
       (veh.landed?'<em class="ok">'+(veh===PL&&veh.gs>1?'rollt':'gelandet')+'</em>':danger?'<em class="warn">Zu schnell!</em>':'');
   }
@@ -2037,7 +2203,7 @@ function waveFlags(now){
 }
 
 // Nur für automatische Tests: ?debug an der Adresse
-if(location.search.includes('debug')) window.__dbg={P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
+if(location.search.includes('debug')) window.__dbg={TR,trBody,P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
   goToTower(){placeHero(HOME,padLocal(TOWER_X+1.6,0,-1.6),padLocal(TOWER_X,0,0));},
   goToPlane(){placeHero(HOME,PL.pos.clone().addScaledVector(tmp.set(-1,0,0).applyQuaternion(PL.q),8.5),PL.pos);},
   hoverOver(i,alt){const pl=PLANETS[i],d=sunDir(pl.c,tmp);veh.pos.copy(pl.c).addScaledVector(d,pl.R+solidH(pl,d)+alt);veh.vel.set(0,0,0);
