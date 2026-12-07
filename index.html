@@ -82,7 +82,7 @@ canvas{display:block}
   <b>E</b> Kran / einsteigen / SSTO<br>
   <b>V</b> Ansicht: 3. / 1. / 2. Person<br>
   <b>+ / −</b> Planetengröße<br>
-  <b>1 – 5</b> Größe 10×, 30×, 100×, 200×, 500×<br>
+  <b>1 – 6</b> Größe 10× … 7500×<br>
   <b>Leertaste</b> springen<br>
   <b>F</b> Flagge setzen (fremder Planet)<br>
   <b>Shift</b> rennen<br>
@@ -147,8 +147,8 @@ if (!window.THREE) { document.querySelector('#start p').textContent = '3D-Grafik
 const V = THREE.Vector3;
 const UP = new V(0,1,0), AX = new V(1,0,0), AY = new V(0,1,0), AZ = new V(0,0,1);
 const SUN = new V(1, 0.35, 0.25).normalize();
-const SIZES = [10, 30, 100, 200, 500];   // Heimatplanet: Radius = 40 × Größe
-let sizeIdx = 4;                    // Start: 500× (Radius 20 km)
+const SIZES = [10, 30, 100, 200, 500, 7500];   // Heimatplanet: Radius = 40 × Größe
+let sizeIdx = 5;                    // Start: 7500× (Radius 300 km, 600 km Durchmesser)
 
 // ---------- Zufall & Rauschen ----------
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -269,7 +269,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x03040a);
 scene.fog = new THREE.FogExp2(0x5fa8ff, 0);   // Dunst in der Atmosphäre, Dichte kommt aus updateSky()
-const cam = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 5e6);
+const cam = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 3e8);
 
 // Sonne: sehr weit weg, deshalb ein gerichtetes Licht. Der Schattenbereich folgt dem, was man steuert.
 const sun = new THREE.DirectionalLight(0xfff2dc, 1.45);
@@ -286,7 +286,7 @@ const sunG = new THREE.Group(); scene.add(sunG);   // die Sonne selbst, in der M
 const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,transparent:true,fog:false});
 {
   const n=4000,a=new Float32Array(n*3);
-  for(let i=0;i<n;i++){const d=randDir().multiplyScalar(2.6e6+rand()*6e5);a.set([d.x,d.y,d.z],i*3);}
+  for(let i=0;i<n;i++){const d=randDir().multiplyScalar(1.2e8+rand()*3e7);a.set([d.x,d.y,d.z],i*3);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));
   sky.add(new THREE.Points(g,starMat));
   const s=new THREE.Mesh(new THREE.SphereGeometry(SUN_R,48,24),new THREE.MeshBasicMaterial({color:0xfff3b8,fog:false}));
@@ -777,7 +777,10 @@ const ssto=makeSSTO();
 function makeVeh(kind,model){return {kind,model,pos:new V(),vel:new V(),q:new THREE.Quaternion(),landed:true,alive:true,thrust:false,onBase:true,gs:0,pa:0,pl:HOME,
   fuel:0,stage:1,fuel1:0,fuel2:0,vtol:false,lift:0};}
 // Treibstoff in Sekunden Vollgas
-const S1_THRUST=26, S1_FUEL=42, S2_THRUST=15, S2_FUEL=80, P_FUEL=150;
+const S1_THRUST=26, S2_THRUST=15;
+// auf großen Planeten braucht man viel mehr Schwung zum Wegkommen, darum wächst der Tank mit der Planetengröße
+const fuelK=()=>Math.max(1,Math.sqrt(HOME.R/20000));
+const S1F=()=>42*fuelK(), S2F=()=>80*fuelK(), PF=()=>150*fuelK();
 const RK=makeVeh('rocket',rocket), PL=makeVeh('plane',ssto);
 const VEH=[RK,PL];
 let dropped=null;   // abgetrennte Stufe 1, die herunterfällt
@@ -785,7 +788,7 @@ const m4=new THREE.Matrix4();
 function basisQ(q,x,y,z){m4.makeBasis(x,y,z);return q.setFromRotationMatrix(m4);}
 function resetRocket(){
   RK.pos.copy(padGroup.position);RK.q.copy(padGroup.quaternion);
-  RK.vel.set(0,0,0);Object.assign(RK,{landed:true,onBase:true,alive:true,thrust:false,pl:HOME,stage:1,fuel1:S1_FUEL,fuel2:S2_FUEL,emptyHint:0});
+  RK.vel.set(0,0,0);Object.assign(RK,{landed:true,onBase:true,alive:true,thrust:false,pl:HOME,stage:1,fuel1:S1F(),fuel2:S2F(),emptyHint:0});
   // Stufe 1 wieder unter Stufe 2 setzen
   if(dropped){scene.remove(dropped.o);dropped=null;}
   rocket.g.add(rocket.s1);rocket.s1.position.set(0,0,0);rocket.s1.quaternion.identity();rocket.s1.visible=true;
@@ -797,7 +800,7 @@ function resetPlane(){
   PL.pos.copy(d).multiplyScalar(HOME.R+(h===null?solidH(HOME,d):h));
   const z=tmp.copy(padZ).addScaledVector(d,-padZ.dot(d)).normalize(),x=tmp2.crossVectors(d,z);
   basisQ(PL.q,x,d,z);
-  PL.vel.set(0,0,0);Object.assign(PL,{landed:true,onBase:true,alive:true,thrust:false,gs:0,pa:0,pl:HOME,fuel:P_FUEL,vtol:false,lift:0,emptyHint:0});
+  PL.vel.set(0,0,0);Object.assign(PL,{landed:true,onBase:true,alive:true,thrust:false,gs:0,pa:0,pl:HOME,fuel:PF(),vtol:false,lift:0,emptyHint:0});
   ssto.g.visible=true;
 }
 
@@ -1036,7 +1039,7 @@ addEventListener('keydown',e=>{
     if(e.code==='KeyM'){muted=!muted;if(master)master.gain.value=muted?0:.55;}
     if(e.key==='+'||e.code==='NumpadAdd') setSize(sizeIdx+1);
     if(e.key==='-'||e.code==='NumpadSubtract') setSize(sizeIdx-1);
-    const n=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(e.code); if(n>=0) setSize(n);
+    const n=['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6'].indexOf(e.code); if(n>=0) setSize(n);
   }
   setKey(e,true);
 });
@@ -1273,7 +1276,7 @@ function pickSite(pl,from){
   return best;
 }
 // Zeitraffer auf langen Strecken: mehrere Schritte pro Bild, kurz vor der Landung wieder normal
-function apWarp(v){return AP.on?Math.round(clamp(v.pos.distanceTo(AP.L)/5000,1,25)):1;}
+function apWarp(v){return AP.on?Math.round(clamp(v.pos.distanceTo(AP.L)/5000,1,50)):1;}
 function apOff(msg){AP.on=false;AP.reserve=false;if(msg){hint(msg);hintTimer=3;}}
 function toggleAP(){
   if(AP.on){apOff('Autopilot aus');return;}
@@ -1289,7 +1292,7 @@ function toggleAP(){
 function apStep(v,dt,maxA){
   const T=AP.pl,toL=apA.copy(AP.L).sub(v.pos),dist=toL.length();
   const aB=Math.max(1.5,(maxA-T.g)*.5);
-  let sp=Math.min(1000,.75*Math.sqrt(2*aB*dist));
+  let sp=Math.min(Math.max(1000,200*orbScale()),.75*Math.sqrt(2*aB*dist));
   if(dist<40)sp=Math.min(sp,1.2+dist*.12);
   // von oben anfliegen: Zielpunkt liegt erst hoch über dem Landeplatz und sinkt mit der Entfernung
   apV.copy(AP.L).addScaledVector(AP.d,Math.min(dist*.5,2500)).sub(v.pos).normalize().multiplyScalar(sp);
@@ -1435,9 +1438,9 @@ function updatePlane(dt){
     if(steer) fwd.applyAxisAngle(up,steer*dt*.9*clamp(18/Math.max(v.gs,1),.15,1));
     if(v.thrust){v.gs+=P_ROLL_THRUST*dt;v.fuel=Math.max(0,v.fuel-dt*.25);} else if(!v.vtol) v.gs=Math.max(0,v.gs-(2+v.gs*.3)*dt);
     // zu Hause auf der Landebahn oder am Startplatz wird aufgetankt
-    if(pl===HOME&&v.gs<1&&v.fuel<P_FUEL&&(runwayHAt(up)!==null||v.pos.distanceTo(padGroup.position)<60)){
-      v.fuel=Math.min(P_FUEL,v.fuel+dt*30);v.emptyHint=0;
-      if(!hintNow||hintNow.startsWith('⛽')){hint('⛽ Tanken … '+Math.round(v.fuel/P_FUEL*100)+' %');hintTimer=1;}
+    if(pl===HOME&&v.gs<1&&v.fuel<PF()&&(runwayHAt(up)!==null||v.pos.distanceTo(padGroup.position)<60)){
+      v.fuel=Math.min(PF(),v.fuel+dt*30*fuelK());v.emptyHint=0;
+      if(!hintNow||hintNow.startsWith('⛽')){hint('⛽ Tanken … '+Math.round(v.fuel/PF()*100)+' %');hintTimer=1;}
     }
     if(keys.s&&v.gs>25) v.pa=Math.min(.22,v.pa+dt*.5);
     else if(keys.w) v.pa=Math.max(0,v.pa-dt*.6);
@@ -1871,7 +1874,7 @@ function frame(now){
     const sinking=veh.vel.dot(dir);
     const danger=!veh.landed&&alt<40&&(veh===RK?sp>CRASH&&sinking<0:sinking<-8);
     if(alt>pl.R*.5&&!hintNow&&sinking>0){hint('Weit draußen im All … <b>N</b> Notruf zurück');hintTimer=3;}
-    const fu=veh===RK?(RK.stage===1?RK.fuel1/S1_FUEL:RK.fuel2/S2_FUEL):PL.fuel/P_FUEL;
+    const fu=veh===RK?(RK.stage===1?RK.fuel1/S1F():RK.fuel2/S2F()):PL.fuel/PF();
     flightEl.innerHTML=`<span>Tempo <b>${sp.toFixed(0)}</b></span><span>Höhe <b>${fmtDist(alt)}</b></span>`+
       `<span class="fuel${fu<.2?' low':''}">${veh===RK?'Stufe '+RK.stage:'Tank'} <i><u style="width:${(fu*100).toFixed(1)}%"></u></i></span>`+
       (veh===PL&&PL.vtol&&!AP.on?'<em class="vt">VTOL</em>':'')+`<span class="pn">${pl.name}</span>`+
