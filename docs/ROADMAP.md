@@ -1,0 +1,77 @@
+# Roadmap
+
+Stand: 7. Dezember 2026. Vorbilder für das Spielgefühl: Outer Wilds (kleines, handgemachtes System, Erkunden aus Neugier) und freundliche Browser-Weltraumspiele. Wir übernehmen nur Spielideen. Planeten, Namen, Figuren und Grafik sind eigene Entwürfe.
+
+**Seele des Spiels (Vorschlag):** Ein Kinderbuch-Weltall. Kleine, bunte Planeten, jeder mit eigenem Charakter und einem Geheimnis. Man fliegt mit einer Spielzeugrakete von einem zum nächsten, ohne Zahlen, ohne Scheitern durch Mathematik. Das unterscheidet Benweltall von Oliversum, das Bahnmechanik wie in KSP lehrt.
+
+## Phase 0 – Analyse und Doku ✅
+
+README, [ANALYSE.md](ANALYSE.md), [DEPLOYMENT.md](DEPLOYMENT.md), diese Roadmap.
+
+## Phase 1 – Online in der Spielesammlung ✅
+
+Seit 7. Dezember 2026 unter <https://games.elmarhepp.de/games/benweltall/>. Siehe [DEPLOYMENT.md](DEPLOYMENT.md): Three.js und Schrift lokal, Rücklinks und Rechtslinks, Favicon, Kachel, Deploy. Am Spiel selbst ändert sich nichts.
+
+## Phase 2 – Rakete auf dem Heimatplaneten
+
+Noch in der einen Datei, um das Spielgefühl schnell zu testen.
+
+- Rakete steht an einem Startplatz. Hingehen, Taste E: einsteigen.
+- Abheben, im Orbit um den Planeten fliegen, wieder landen. Einfache Steuerung: Schub, drehen, keine Bahnmechanik.
+- Einfache Schwerkraft zum Planetenmittelpunkt, sanftes Landen. Eine zu harte Landung ist lustig (Hüpfen, Rauch), aber kein Game Over.
+- Aussteigen an der Landestelle.
+- Vorher den Planetenbau beschleunigen (siehe Phase 3), sonst wird der Flug vom Boden in den Orbit ruckelig.
+
+## Phase 3 – Umbau der Technik
+
+Spätestens vor dem zweiten Planeten. Der Aufbau orientiert sich an Oliversum.
+
+| Thema | Heute | Nach dem Umbau |
+|---|---|---|
+| Projekt | eine HTML-Datei | Vite und TypeScript, Module, Tests mit Vitest |
+| Three.js | r128 per Script | aktuelle Version aus npm, Licht und Farben einmal neu abstimmen |
+| Planeten | Code in `buildPlanet` | **Planeten als Daten**: Seed, Radius, Farben, Höhenfunktion, Bewuchs, Wasser, Atmosphäre |
+| Geometrie | ein Ikosaeder mit bis zu 2 Mio. Vertices | Cube-Sphere mit Kacheln und Detailstufen (LOD): nah fein, fern grob, ganz fern nur eine Kugel oder ein Punkt |
+| Bauen | blockiert den Browser | im Web Worker, Kachel für Kachel |
+| Koordinaten | ein Planet im Ursprung | **schwebender Ursprung**: die Welt wird um die Spielfigur verschoben, damit es in großer Entfernung nicht zittert |
+| Zustände | nur Laufen | Zustandsautomat: zu Fuß, in der Rakete, im Flug, Landen |
+
+Mögliche Struktur:
+
+```
+src/
+  main.ts              Start, Spielschleife
+  world/               Planeten als Daten, Rauschen, Cube-Sphere, LOD, Worker
+  player/              Astronaut, Laufen auf der Kugel
+  rocket/              Rakete, Flugmodell, Landen
+  system/              Sonne, Bahnen der Planeten, schwebender Ursprung
+  ui/                  HUD, Startbild, Karte
+scripts/to-games.sh    bauen und nach ../games/games/benweltall/ kopieren
+```
+
+**Code aus Oliversum übernehmen oder neu schreiben?** Oliversum hat Cube-Sphere, Rauschen mit Seed, Planeten als Daten, Spielstände und den Astronauten zu Fuß schon gebaut und getestet. Empfehlung: diese Teile als Vorlage kopieren und vereinfachen. Gemeinsame Pakete lohnen sich erst, wenn beide Spiele lange parallel wachsen.
+
+## Phase 4 – Zehn Planeten und die Reise
+
+- **Neun weitere Planeten**, jeder mit eigenem Thema und eigener Hürde, zum Beispiel: Wüstenplanet mit Sandfällen, Eisplanet, Pilzwald, Vulkanmond, Wasserwelt mit Inseln, Gasriese mit schwebenden Inseln, winziger Asteroid mit wenig Schwerkraft, Ringplanet, Kristallplanet. Namen und Entwürfe sind eigene.
+- **Reise:** Planeten kreisen auf festen Bahnen um die Sonne. Die Rakete fliegt frei, Schwerkraft zieht vom nächsten Planeten. Ein Autopilot oder „Kurs setzen“ hilft Kindern, die Steuerung ist aber nicht nötig zum Ankommen.
+- **Karte** des Systems mit allen Planeten, besuchte Planeten markiert.
+- **Lockrufe statt Aufträge** (wie in Oliversum geplant): Orte, die man von Weitem sieht, z. B. ein Leuchtturm auf dem Eisplaneten oder ein Wrack im Ring.
+- **Sammelbuch:** pro Planet Dinge zum Entdecken (Pflanzen, Tiere, Steine). Gespeichert im `localStorage`, dann den Schlüssel in `../games/datenschutz.html` eintragen.
+
+## Phase 5 – Feinschliff
+
+- Ton: Schritte, Raketentriebwerk, ruhige Musik pro Planet (Web Audio, ohne Dateien wie bei Funke)
+- Tag/Nacht durch Eigendrehung der Planeten
+- Kollision mit Bäumen und Steinen
+- Gamepad, vielleicht Touch-Steuerung für Tablets
+- Einstellungen: Grafikqualität, Tasten, Ton
+
+## Offene Entscheidungen
+
+| Frage | Optionen |
+|---|---|
+| Wie realistisch wird die Reise? | arcade (gerade hinfliegen, Schwerkraft nur nahe am Planeten) ⇄ einfache Bahnen ⇄ KSP wie Oliversum. Empfehlung: arcade mit sichtbarer Schwerkraft nahe der Planeten |
+| Maßstab | Planeten in „Spielzeuggröße“ (Umrundung zu Fuß in 1–3 Minuten) und dicht beieinander, damit Reisen Sekunden statt Minuten dauern |
+| Benweltall und Oliversum | zwei getrennte Spiele mit unterschiedlicher Zielgruppe (Empfehlung) oder Benweltall als „Kindermodus“ von Oliversum |
+| Name des Spiels | „Mein Planet“ passt zu einem Planeten. Für zehn Planeten vielleicht „Benweltall“ oder ein neuer Name |

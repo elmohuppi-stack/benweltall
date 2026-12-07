@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mein Planet</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<link rel="icon" href="icons/benweltall.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/baloo2.css">
 <style>
 /* VOICE: verspielt, warm, Kinderbuch-Weltraum
    IDEA: ein kleiner Spielzeug-Planet im All, halb Tag, halb Nacht
@@ -36,6 +36,11 @@ canvas{display:block}
 #start h1{font-size:clamp(40px,8vw,72px);margin:0;line-height:1;color:#ffd84a;text-shadow:0 4px 30px rgba(255,200,60,.5)}
 #start p{font-size:20px;margin:12px 0 0}
 #start .btn{display:inline-block;margin-top:22px;padding:12px 28px;border-radius:999px;background:#ffd84a;color:#1a1a2e;font-weight:700;font-size:20px;box-shadow:0 6px 0 #b8901c}
+#start .links{margin-top:26px;font-size:15px;opacity:.85}
+#start .links a{color:#fff;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.35)}
+#start .links a:hover{color:#ffd84a;border-color:#ffd84a}
+#start .back{display:inline-block;margin-top:18px;font-size:17px;font-weight:700;color:#fff;text-decoration:none;padding:6px 16px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
+#start .back:hover{background:rgba(255,216,74,.2)}
 #busy{background:rgba(3,4,10,.72);font-size:24px;font-weight:700;z-index:6}
 .hide{display:none!important}
 @media(max-width:600px){#help{display:none}#title{font-size:20px}}
@@ -55,9 +60,11 @@ canvas{display:block}
   <b>Mausrad</b> Kamera-Abstand
 </div>
 <div id="busy" class="hide">Planet wird gebaut …</div>
-<div id="start"><div><h1>Mein Planet</h1><p>Lauf einmal um die Welt – von der Sonne bis in die Nacht.</p><span class="btn">Klicken zum Starten</span></div></div>
+<div id="start"><div><h1>Mein Planet</h1><p>Lauf einmal um die Welt – von der Sonne bis in die Nacht.</p><span class="btn">Klicken zum Starten</span>
+  <br><a class="back" href="../../index.html">← Alle Spiele</a>
+  <div class="links"><a href="https://elmarhepp.de/impressum">Impressum</a> · <a href="../../datenschutz.html">Datenschutz</a></div></div></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="vendor/three-r128.min.js"></script>
 <script>
 {
 if (!window.THREE) { document.querySelector('#start p').textContent = '3D-Grafik konnte nicht geladen werden.'; throw new Error('no three'); }

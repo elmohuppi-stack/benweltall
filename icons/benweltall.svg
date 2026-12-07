@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#14204a" />
+      <stop offset="100%" stop-color="#03040a" />
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#fff3b8" />
+      <stop offset="45%" stop-color="#ffd84a" />
+      <stop offset="100%" stop-color="#ffd84a" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="night" cx="0.75" cy="0.7" r="0.75">
+      <stop offset="40%" stop-color="#03040a" stop-opacity="0" />
+      <stop offset="100%" stop-color="#03040a" stop-opacity="0.75" />
+    </radialGradient>
+    <clipPath id="p"><circle cx="30" cy="36" r="20" /></clipPath>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)" />
+  <circle cx="10" cy="12" r="1" fill="#fff" />
+  <circle cx="22" cy="7" r="0.8" fill="#fff" opacity="0.8" />
+  <circle cx="56" cy="52" r="0.9" fill="#fff" opacity="0.8" />
+  <circle cx="51" cy="13" r="11" fill="url(#sun)" />
+  <g clip-path="url(#p)">
+    <circle cx="30" cy="36" r="20" fill="#2f86d6" />
+    <path d="M10 30 q8 -6 14 -2 q6 4 12 -3 q6 -6 14 0 v8 q-7 5 -12 1 q-7 -5 -13 3 q-6 6 -15 1 z" fill="#3f9442" />
+    <path d="M18 46 q6 -3 10 1 q4 4 10 0 v8 h-20 z" fill="#3f9442" />
+    <path d="M30 22 l4 -6 l4 6 z" fill="#f3f5fa" />
+    <circle cx="30" cy="36" r="20" fill="url(#night)" />
+  </g>
+  <!-- kleiner Astronaut oben auf dem Planeten -->
+  <circle cx="24" cy="12.5" r="3.2" fill="#3d86ff" />
+  <rect x="21.6" y="15" width="4.8" height="4.6" rx="1.6" fill="#f3f5fa" />
+  <circle cx="25" cy="12" r="1" fill="#fff" />
+</svg>
