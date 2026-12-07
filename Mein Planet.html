@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mein Planet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: verspielt, warm, Kinderbuch-Weltraum
+   IDEA: ein kleiner Spielzeug-Planet im All, halb Tag, halb Nacht
+   PICTURE: das 3D-Spiel selbst füllt den ganzen Bildschirm
+   COLOUR and TYPE: Weltraumschwarz, Sonnengelb, Astronautenweiß; Baloo 2
+   LAYOUT: Vollbild-Spiel, kleine Tafeln in den Ecken */
+html,body{margin:0;height:100%;overflow:hidden;background:#03040a;color:#fff;font:16px/1.4 'Baloo 2',system-ui,sans-serif}
+canvas{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.panel{position:fixed;background:rgba(10,14,30,.62);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:10px 14px;pointer-events:none}
+#title{top:14px;left:14px;font-weight:700;font-size:26px;line-height:1.05}
+#title small{display:block;font-weight:500;font-size:14px;opacity:.8;margin-top:4px}
+#zone{top:14px;right:14px;font-weight:700;font-size:17px;display:flex;align-items:center;gap:8px}
+#zone i{width:14px;height:14px;border-radius:50%;background:#ffd84a;box-shadow:0 0 12px #ffd84a;display:inline-block}
+#zone.night i{background:#8fb4ff;box-shadow:0 0 12px #8fb4ff}
+#keys{bottom:14px;left:14px;display:grid;grid-template-columns:repeat(3,42px);gap:6px;align-items:center}
+.k{height:42px;border-radius:10px;background:#f3f5fa;color:#16203a;display:grid;place-items:center;font-weight:700;font-size:18px;box-shadow:0 4px 0 #9aa6c2;transition:transform .08s,background .08s}
+.k.on{transform:translateY(3px);box-shadow:0 1px 0 #9aa6c2;background:#ffd84a}
+.k span{display:block;font-size:10px;font-weight:500;line-height:1;margin-top:-8px}
+#help{bottom:14px;right:14px;font-size:14px;line-height:1.55;opacity:.92}
+#help b{color:#ffd84a;display:inline-block;min-width:68px}
+#start,#busy{position:fixed;inset:0;display:grid;place-items:center;text-align:center;z-index:5}
+#start{background:radial-gradient(circle at 50% 45%,rgba(20,30,70,.55),rgba(0,0,0,.8));cursor:pointer}
+#start h1{font-size:clamp(40px,8vw,72px);margin:0;line-height:1;color:#ffd84a;text-shadow:0 4px 30px rgba(255,200,60,.5)}
+#start p{font-size:20px;margin:12px 0 0}
+#start .btn{display:inline-block;margin-top:22px;padding:12px 28px;border-radius:999px;background:#ffd84a;color:#1a1a2e;font-weight:700;font-size:20px;box-shadow:0 6px 0 #b8901c}
+#busy{background:rgba(3,4,10,.72);font-size:24px;font-weight:700;z-index:6}
+.hide{display:none!important}
+@media(max-width:600px){#help{display:none}#title{font-size:20px}}
+</style>
+<div id="title" class="panel">Mein Planet<small id="info">Planet 10× · Third Person</small></div>
+<div id="zone" class="panel"><i></i><span>Tagseite</span></div>
+<div id="keys" class="panel">
+  <div></div><div class="k" id="kW">W<span>vor</span></div><div></div>
+  <div class="k" id="kA">A<span>links</span></div><div class="k" id="kS">S<span>zurück</span></div><div class="k" id="kD">D<span>rechts</span></div>
+</div>
+<div id="help" class="panel">
+  <b>V</b> Ansicht wechseln<br>
+  <b>+ / −</b> Planetengröße<br>
+  <b>1 – 4</b> Größe 1×, 3×, 10×, 20×<br>
+  <b>Leertaste</b> springen<br>
+  <b>Shift</b> rennen<br>
+  <b>Mausrad</b> Kamera-Abstand
+</div>
+<div id="busy" class="hide">Planet wird gebaut …</div>
+<div id="start"><div><h1>Mein Planet</h1><p>Lauf einmal um die Welt – von der Sonne bis in die Nacht.</p><span class="btn">Klicken zum Starten</span></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+if (!window.THREE) { document.querySelector('#start p').textContent = '3D-Grafik konnte nicht geladen werden.'; throw new Error('no three'); }
+const V = THREE.Vector3;
+const BASE_R = 40;
+const SIZES = [1, 3, 10, 20];
+let sizeIdx = 2;                // Start: 10× so groß wie vorher
+let R = BASE_R, HS = 1, FREQ = 1.6;
+const SUN = new V(1, 0.35, 0.25).normalize();
+const UP = new V(0, 1, 0);
+
+// ---------- Zufall & Rauschen ----------
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let rand = mulberry(7);
+function hash(x,y,z){let h=(Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(z,1274126177))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296;}
+const lerp=(a,b,t)=>a+(b-a)*t;
+function vnoise(x,y,z){
+  const xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z);
+  const xf=x-xi,yf=y-yi,zf=z-zi;
+  const u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf),w=zf*zf*(3-2*zf);
+  const c=(a,b,d)=>hash(xi+a,yi+b,zi+d);
+  return lerp(
+    lerp(lerp(c(0,0,0),c(1,0,0),u),lerp(c(0,1,0),c(1,1,0),u),v),
+    lerp(lerp(c(0,0,1),c(1,0,1),u),lerp(c(0,1,1),c(1,1,1),u),v),w)*2-1;
+}
+function fbm(x,y,z){let s=0,a=.5,f=1;for(let i=0;i<6;i++){s+=a*vnoise(x*f+13.1,y*f+7.7,z*f+3.3);f*=2;a*=.5;}return s;}
+// Höhe über dem Meeresspiegel; Berge wachsen mit der Planetengröße mit
+function heightAt(d){const n=fbm(d.x*FREQ,d.y*FREQ,d.z*FREQ);return (n*7+0.5+Math.max(0,n-0.18)*30)*HS;}
+function randDir(){const z=rand()*2-1,t=rand()*Math.PI*2,r=Math.sqrt(1-z*z);return new V(r*Math.cos(t),z,r*Math.sin(t));}
+
+// ---------- Szene ----------
+const renderer = new THREE.WebGLRenderer({antialias:true, logarithmicDepthBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x03040a);
+const cam = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 8000);
+
+// Sonne: scheint nur auf eine Seite. Der Schattenbereich folgt der Figur.
+const sun = new THREE.DirectionalLight(0xfff2dc, 1.45);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:1,far:400});
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06;
+scene.add(sun, sun.target);
+scene.add(new THREE.AmbientLight(0x22305a, 0.16));
+
+// Himmel (Sterne + Sonne) wandert mit der Kamera, damit er immer weit weg ist
+const sky = new THREE.Group(); scene.add(sky);
+{
+  const n=3000,a=new Float32Array(n*3);
+  for(let i=0;i<n;i++){const d=randDir().multiplyScalar(5000+rand()*1500);a.set([d.x,d.y,d.z],i*3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));
+  sky.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false})));
+  const s=new THREE.Mesh(new THREE.SphereGeometry(200,32,16),new THREE.MeshBasicMaterial({color:0xfff3b8}));
+  s.position.copy(SUN).multiplyScalar(4000);sky.add(s);
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  const gr=x.createRadialGradient(128,128,0,128,128,128);
+  gr.addColorStop(0,'rgba(255,240,170,1)');gr.addColorStop(.25,'rgba(255,210,90,.55)');gr.addColorStop(1,'rgba(255,160,40,0)');
+  x.fillStyle=gr;x.fillRect(0,0,256,256);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false}));
+  sp.scale.set(1700,1700,1);sp.position.copy(s.position);sky.add(sp);
+}
+
+// ---------- Planet ----------
+const groundM=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true});
+const waterM=new THREE.MeshPhongMaterial({color:0x2f86d6,transparent:true,opacity:.84,shininess:110,specular:0xaad4ff});
+const trunkG=new THREE.CylinderGeometry(.18,.26,1.4,7), coneG=new THREE.ConeGeometry(1.1,2,8), ballG=new THREE.IcosahedronGeometry(1.15,1), rockG=new THREE.DodecahedronGeometry(.6,0);
+const trunkM=new THREE.MeshLambertMaterial({color:0x7a5230});
+const leafM=new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true});
+const rockM=new THREE.MeshLambertMaterial({color:0x8b8580,flatShading:true});
+const greens=[0x2f7d3a,0x3f9442,0x24672f,0x58a845].map(c=>new THREE.Color(c));
+let planet=null;
+
+function instanced(geo,mat,list,colors){
+  const im=new THREE.InstancedMesh(geo,mat,Math.max(1,list.length));
+  im.count=list.length;
+  list.forEach((m,i)=>{im.setMatrixAt(i,m);if(colors)im.setColorAt(i,colors[i]);});
+  im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;
+  return im;
+}
+
+function buildPlanet(k){
+  if(planet){scene.remove(planet);planet.traverse(o=>{if(o.isMesh&&o.geometry!==trunkG&&o.geometry!==coneG&&o.geometry!==ballG&&o.geometry!==rockG)o.geometry.dispose();});}
+  R=BASE_R*k; HS=Math.sqrt(k); FREQ=1.6*(1+Math.log10(k)*.8);
+  rand=mulberry(7);
+  planet=new THREE.Group();
+  // Boden mit Strand, Wiese, Fels und Schnee
+  const geo=new THREE.IcosahedronGeometry(R,Math.min(180,Math.round(48*Math.sqrt(k))));
+  const pos=geo.attributes.position, cols=new Float32Array(pos.count*3), v=new V();
+  for(let i=0;i<pos.count;i++){
+    v.fromBufferAttribute(pos,i).normalize();
+    const h=heightAt(v), hn=h/HS;
+    pos.setXYZ(i,v.x*(R+h),v.y*(R+h),v.z*(R+h));
+    const j=hash(Math.floor(v.x*4e3),Math.floor(v.y*4e3),Math.floor(v.z*4e3))*.08;
+    let r,g,b;
+    if(hn<-1.2){r=.62;g=.55;b=.38;}
+    else if(hn<.7){r=.9+j;g=.81+j;b=.55;}
+    else if(hn<4.2){r=.33+j;g=.65+j;b=.27;}
+    else if(hn<7.5){r=.52+j;g=.48+j;b=.44+j;}
+    else{r=.95;g=.97;b=1;}
+    cols[i*3]=r;cols[i*3+1]=g;cols[i*3+2]=b;
+  }
+  geo.setAttribute('color',new THREE.BufferAttribute(cols,3));
+  geo.computeVertexNormals();
+  const ground=new THREE.Mesh(geo,groundM);ground.receiveShadow=true;planet.add(ground);
+  const water=new THREE.Mesh(new THREE.SphereGeometry(R,Math.min(320,Math.round(128*Math.sqrt(k))),Math.min(200,Math.round(96*Math.sqrt(k)))),waterM);
+  water.receiveShadow=true;planet.add(water);
+
+  // Bäume und Steine als Instanzen (viele, aber schnell)
+  const trunks=[],cones=[],coneC=[],balls=[],ballC=[],rocks=[];
+  const Q=new THREE.Quaternion(),Qs=new THREE.Quaternion(),S=new V(),Pp=new V(),base=new THREE.Matrix4(),L=new THREE.Matrix4();
+  const part=(list,y,sc)=>{L.makeScale(sc,sc,sc).setPosition(0,y,0);list.push(new THREE.Matrix4().multiplyMatrices(base,L));};
+  const wantTrees=Math.min(12000,Math.round(320*Math.pow(k,1.5)));
+  for(let t=0,made=0;t<wantTrees*25&&made<wantTrees;t++){
+    const d=randDir(),h=heightAt(d),hn=h/HS;
+    if(hn<.9||hn>5) continue;
+    Q.setFromUnitVectors(UP,d).multiply(Qs.setFromAxisAngle(UP,rand()*6));
+    base.compose(Pp.copy(d).multiplyScalar(R+h-.15),Q,S.setScalar(.75+rand()*.7));
+    const col=greens[Math.floor(rand()*greens.length)];
+    part(trunks,.6,1);
+    if(rand()<.55){part(cones,1.9,1);coneC.push(col);part(cones,2.8,.75);coneC.push(col);}
+    else{part(balls,2,1);ballC.push(col);}
+    made++;
+  }
+  const wantRocks=Math.round(wantTrees/4);
+  for(let t=0,n=0;t<wantRocks*20&&n<wantRocks;t++){
+    const d=randDir(),h=heightAt(d),hn=h/HS; if(hn<.6||hn>8) continue;
+    Q.setFromUnitVectors(UP,d).multiply(Qs.setFromAxisAngle(UP,rand()*6));
+    rocks.push(new THREE.Matrix4().compose(Pp.copy(d).multiplyScalar(R+h),Q,S.set(.6+rand(),.4+rand()*.6,.6+rand())));n++;
+  }
+  planet.add(instanced(trunkG,trunkM,trunks),instanced(coneG,leafM,cones,coneC),instanced(ballG,leafM,balls,ballC),instanced(rockG,rockM,rocks));
+  scene.add(planet);
+}
+
+// ---------- Die Spielfigur ----------
+function makeHero(){
+  const g=new THREE.Group(), body=new THREE.Group(); g.add(body);
+  const suit=new THREE.MeshStandardMaterial({color:0xf3f5f9,roughness:.55});
+  const grey=new THREE.MeshStandardMaterial({color:0x8a94a8,roughness:.4,metalness:.35});
+  const orange=new THREE.MeshStandardMaterial({color:0xff7a2f,roughness:.5});
+  const mesh=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);return m;};
+  body.add(mesh(new THREE.CylinderGeometry(.43,.38,.82,18),suit,0,1.06,0));
+  body.add(mesh(new THREE.CylinderGeometry(.45,.45,.1,18),grey,0,.7,0));
+  body.add(mesh(new THREE.BoxGeometry(.38,.24,.08),grey,0,1.15,.39));
+  body.add(mesh(new THREE.BoxGeometry(.1,.08,.06),orange,-.08,1.16,.44));
+  body.add(mesh(new THREE.SphereGeometry(.04,8,6),new THREE.MeshBasicMaterial({color:0x5cff8a}),.1,1.16,.44));
+  body.add(mesh(new THREE.BoxGeometry(.66,.74,.32),suit,0,1.12,-.48));
+  body.add(mesh(new THREE.CylinderGeometry(.1,.1,.6,10),grey,-.2,1.12,-.66));
+  body.add(mesh(new THREE.CylinderGeometry(.1,.1,.6,10),grey,.2,1.12,-.66));
+  const collar=mesh(new THREE.TorusGeometry(.3,.08,10,24),grey,0,1.5,0);collar.rotation.x=Math.PI/2;body.add(collar);
+  const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.19,.7,0);
+    p.add(mesh(new THREE.CylinderGeometry(.16,.15,.56,12),suit,0,-.28,0));
+    p.add(mesh(new THREE.BoxGeometry(.3,.18,.42),grey,0,-.6,.05));
+    body.add(p);return p;});
+  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.53,1.36,0);p.rotation.z=s*.12;
+    p.add(mesh(new THREE.SphereGeometry(.16,12,10),suit,0,0,0));
+    p.add(mesh(new THREE.CylinderGeometry(.13,.12,.62,12),suit,0,-.32,0));
+    p.add(mesh(new THREE.SphereGeometry(.15,12,10),grey,0,-.66,0));
+    p.add(mesh(new THREE.CylinderGeometry(.15,.15,.07,12),orange,0,-.5,0));
+    body.add(p);return p;});
+  const head=new THREE.Group();head.position.y=1.98;body.add(head);
+  head.add(new THREE.Mesh(new THREE.SphereGeometry(.46,32,24),new THREE.MeshStandardMaterial({color:0x3d86ff,roughness:.45})));
+  const white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.2});
+  const black=new THREE.MeshStandardMaterial({color:0x0b0b12,roughness:.25});
+  const eyes=[-1,1].map(s=>{const e=new THREE.Group();e.position.set(s*.17,.07,.33);
+    const w=new THREE.Mesh(new THREE.SphereGeometry(.18,20,16),white);w.scale.z=.7;e.add(w);
+    e.add(mesh(new THREE.SphereGeometry(.09,16,12),black,0,-.01,.1));
+    e.add(mesh(new THREE.SphereGeometry(.03,8,6),new THREE.MeshBasicMaterial({color:0xffffff}),-.03,.03,.18));
+    head.add(e);return e;});
+  const mouth=new THREE.Mesh(new THREE.TorusGeometry(.13,.035,8,20,Math.PI),new THREE.MeshStandardMaterial({color:0x3a0a1c}));
+  mouth.position.set(0,-.18,.4);mouth.rotation.set(-.35,0,Math.PI);head.add(mouth);
+  const hairM=new THREE.MeshStandardMaterial({color:0x111114,roughness:.8});
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.485,32,16,0,Math.PI*2,0,Math.PI*.42),hairM);cap.rotation.x=-.32;head.add(cap);
+  [[0,.5,-.05,0,0],[.16,.46,-.02,0,-.5],[-.16,.46,-.02,0,.5],[0,.44,-.2,-.6,0],[.1,.47,.1,.4,-.3],[-.1,.47,.1,.4,.3]].forEach(([x,y,z,rx,rz])=>{
+    const c=mesh(new THREE.ConeGeometry(.1,.3,8),hairM,x,y,z);c.rotation.set(rx,0,rz);head.add(c);});
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  scene.add(g);
+  return {g,body,legs,arms,head,eyes};
+}
+const hero=makeHero();
+// Stirnlampe für die Nachtseite (eigenes Licht, damit sie auch in der Ich-Ansicht leuchtet)
+const lamp=new THREE.PointLight(0xcfe3ff,1.2,18,2); scene.add(lamp);
+
+// ---------- Spielzustand ----------
+const P={p:new V(),f:new V(),h:0,jump:0,vy:0,phase:0,blink:3};
+let firstPerson=false, camDist=9, building=false;
+const info=document.getElementById('info'), busy=document.getElementById('busy');
+function updateInfo(){info.textContent='Planet '+SIZES[sizeIdx]+'× · '+(firstPerson?'First Person':'Third Person');}
+
+function setSize(i,initial){
+  i=Math.max(0,Math.min(SIZES.length-1,i));
+  if((i===sizeIdx&&!initial)||building) return;
+  sizeIdx=i; building=true; busy.classList.remove('hide');
+  setTimeout(()=>{
+    buildPlanet(SIZES[sizeIdx]);
+    if(initial){
+      for(let t=0;t<8000;t++){const d=randDir(),hn=heightAt(d)/HS;if(hn>.9&&hn<3&&d.dot(SUN)>.55){P.p.copy(d);break;}}
+      if(P.p.lengthSq()===0)P.p.copy(SUN);
+      P.f.copy(Math.abs(P.p.y)<.9?UP:new V(1,0,0)).cross(P.p).normalize();
+    }
+    P.h=Math.max(heightAt(P.p),-1.1); P.jump=0; P.vy=0; snapCam=true;
+    updateInfo(); busy.classList.add('hide'); building=false;
+  },30);
+}
+
+// ---------- Tastatur ----------
+const keys={};
+const map={KeyW:'w',ArrowUp:'w',KeyA:'a',ArrowLeft:'a',KeyS:'s',ArrowDown:'s',KeyD:'d',ArrowRight:'d',Space:'jump',ShiftLeft:'run',ShiftRight:'run'};
+const caps={w:'kW',a:'kA',s:'kS',d:'kD'};
+function setKey(e,on){const k=map[e.code];if(!k)return;e.preventDefault();keys[k]=on;if(caps[k])document.getElementById(caps[k]).classList.toggle('on',on);}
+addEventListener('keydown',e=>{
+  if(!e.repeat){
+    if(e.code==='KeyV'){firstPerson=!firstPerson;hero.g.visible=!firstPerson;snapCam=true;updateInfo();}
+    if(e.key==='+'||e.code==='NumpadAdd') setSize(sizeIdx+1);
+    if(e.key==='-'||e.code==='NumpadSubtract') setSize(sizeIdx-1);
+    const n=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code); if(n>=0) setSize(n);
+  }
+  setKey(e,true);
+});
+addEventListener('keyup',e=>setKey(e,false));
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;document.querySelectorAll('.k').forEach(x=>x.classList.remove('on'));});
+addEventListener('wheel',e=>{camDist=Math.min(30,Math.max(5,camDist+e.deltaY*.01));},{passive:true});
+const start=document.getElementById('start');
+start.addEventListener('click',()=>{start.classList.add('hide');window.focus();});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+// ---------- Spielschleife ----------
+const zone=document.getElementById('zone'), zoneTxt=zone.querySelector('span');
+const tmp=new V(), axis=new V(), right=new V(), m4=new THREE.Matrix4(), heroPos=new V(), want=new V(), look=new V();
+let snapCam=true, last=performance.now(), zoneState='';
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  if(!planet) return;
+  const inWater=P.h<-.2;
+  const speed=(keys.run?14:7)*(inWater?.55:1);
+  const turn=(keys.a?1:0)-(keys.d?1:0);
+  if(turn) P.f.applyAxisAngle(P.p,turn*2.4*dt);
+  const move=(keys.w?1:0)-(keys.s?1:0);
+  if(move){
+    axis.crossVectors(P.p,P.f).normalize();
+    const ang=move*speed*dt/(R+P.h);
+    P.p.applyAxisAngle(axis,ang); P.f.applyAxisAngle(axis,ang);
+  }
+  P.p.normalize(); P.f.sub(tmp.copy(P.p).multiplyScalar(P.f.dot(P.p))).normalize();
+  const ground=Math.max(heightAt(P.p),-1.1);
+  P.h+=(ground-P.h)*Math.min(1,dt*14);
+  if(keys.jump&&P.jump===0&&P.vy===0) P.vy=9;
+  if(P.vy!==0||P.jump>0){P.vy-=26*dt;P.jump=Math.max(0,P.jump+P.vy*dt);if(P.jump===0)P.vy=0;}
+
+  right.crossVectors(P.p,P.f);
+  m4.makeBasis(right,P.p,P.f);
+  hero.g.quaternion.setFromRotationMatrix(m4);
+  heroPos.copy(P.p).multiplyScalar(R+P.h+P.jump);
+  hero.g.position.copy(heroPos);
+
+  const walking=move!==0&&P.jump===0;
+  P.phase+=dt*(walking?speed*1.4:0);
+  const sw=walking?Math.sin(P.phase)*.7:0;
+  hero.legs[0].rotation.x+=(sw-hero.legs[0].rotation.x)*.3;
+  hero.legs[1].rotation.x+=(-sw-hero.legs[1].rotation.x)*.3;
+  hero.arms[0].rotation.x+=(-sw*.8-hero.arms[0].rotation.x)*.3;
+  hero.arms[1].rotation.x+=(sw*.8-hero.arms[1].rotation.x)*.3;
+  const bob=walking?Math.abs(Math.sin(P.phase))*.08:Math.sin(now/600)*.02;
+  hero.body.position.y=bob;
+  hero.head.rotation.z=walking?Math.sin(P.phase)*.05:0;
+  P.blink-=dt; const bl=P.blink<0?.1:1; if(P.blink<-.12)P.blink=2+Math.random()*3;
+  hero.eyes.forEach(e=>e.scale.y=bl);
+
+  lamp.position.copy(heroPos).addScaledVector(P.p,2.4).addScaledVector(P.f,1.4);
+  sun.target.position.copy(heroPos);
+  sun.position.copy(heroPos).addScaledVector(SUN,200);
+
+  // Kamera
+  if(firstPerson){
+    cam.position.copy(heroPos).addScaledVector(P.p,2.0+bob).addScaledVector(P.f,.35);
+    cam.up.copy(P.p);
+    look.copy(cam.position).addScaledVector(P.f,10).addScaledVector(P.p,-.8);
+  } else {
+    want.copy(heroPos).addScaledVector(P.p,camDist*.5).addScaledVector(P.f,-camDist);
+    const wl=want.length(), wd=tmp.copy(want).normalize(), minR=R+Math.max(heightAt(wd),0)+1.2;
+    if(wl<minR) want.copy(wd).multiplyScalar(minR);
+    if(snapCam){cam.position.copy(want);cam.up.copy(P.p);}
+    cam.position.lerp(want,1-Math.exp(-dt*5));
+    cam.up.lerp(P.p,1-Math.exp(-dt*6)).normalize();
+    look.copy(heroPos).addScaledVector(P.p,1.6);
+  }
+  snapCam=false;
+  cam.lookAt(look);
+  sky.position.copy(cam.position);
+
+  const s=P.p.dot(SUN), z=s>.08?'Tagseite':s<-.08?'Nachtseite':'Dämmerung';
+  if(z!==zoneState){zoneState=z;zoneTxt.textContent=z;zone.classList.toggle('night',s<-.08);}
+  renderer.render(scene,cam);
+}
+setSize(sizeIdx,true);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
