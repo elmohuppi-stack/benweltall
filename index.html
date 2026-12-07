@@ -82,8 +82,9 @@ canvas{display:block}
   <b>E</b> Kran / einsteigen / SSTO<br>
   <b>V</b> Ansicht: 3. / 1. / 2. Person<br>
   <b>+ / −</b> Planetengröße<br>
-  <b>1 – 4</b> Größe 10×, 30×, 100×, 200×<br>
+  <b>1 – 5</b> Größe 10×, 30×, 100×, 200×, 500×<br>
   <b>Leertaste</b> springen<br>
+  <b>F</b> Flagge setzen (fremder Planet)<br>
   <b>Shift</b> rennen<br>
   <b>M</b> Ton an/aus<br>
   <b>Ziehen</b> Kamera drehen (Touchpad: 2 Finger)<br>
@@ -147,8 +148,8 @@ if (!window.THREE) { document.querySelector('#start p').textContent = '3D-Grafik
 const V = THREE.Vector3;
 const UP = new V(0,1,0), AX = new V(1,0,0), AY = new V(0,1,0), AZ = new V(0,0,1);
 const SUN = new V(1, 0.35, 0.25).normalize();
-const SIZES = [10, 30, 100, 200];   // Heimatplanet: Radius = 40 × Größe
-let sizeIdx = 2;                    // Start: 100× (zehnmal so groß wie früher)
+const SIZES = [10, 30, 100, 200, 500];   // Heimatplanet: Radius = 40 × Größe
+let sizeIdx = 4;                    // Start: 500× (Radius 20 km)
 
 // ---------- Zufall & Rauschen ----------
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -217,13 +218,45 @@ planet({name:'Ozeana',seed:17,g:9,atm:1.1,atmH:300,water:{color:0x1f6fd6,opacity
   shape:n=>n*7-2.4+Math.max(0,n-.2)*22,
   color(h,j,o){if(h<-1.2)set3(o,.62,.58,.45);else if(h<.6)set3(o,.96,.9+j,.64);else if(h<4)set3(o,.35+j,.7+j,.3);else if(h<8)set3(o,.5+j,.47+j,.42);else set3(o,.95,.97,1);}});
 
-// Alle Planeten sind so groß wie der Heimatplanet. Lage im All (Heimatplanet im Ursprung),
-// die Abstände gelten für Radius 4 000 und wachsen mit der Größe mit. Die Planeten stehen still.
-const ORBITS=[[1,[.2,.15,-1],14000],[2,[1,.12,.35],22000],[3,[-.6,.1,.85],28000],[4,[-1,.28,-.3],36000],[5,[.3,-.25,1],44000],[6,[.55,.3,-.8],52000]];
-const SPREAD=2.5;   // Abstände der Planeten (2,5× weiter auseinander als früher)
+// ---------- Sonnensystem ----------
+// Alle Planeten sind so groß wie der Heimatplanet und kreisen um die Sonne; Mondkrümel kreist als Mond um den Heimatplaneten.
+// Gerechnet wird vom Heimatplaneten aus: er bleibt im Ursprung, die Sonne und die anderen Planeten wandern um ihn herum.
+// Radien in km für Planetenradius 4 000 (wachsen mit der Größe mit), Umlaufzeit nach Kepler: T ~ r^1,5.
+const SUN0=SUN.clone();                       // Sonnenrichtung beim Start
+const OE1=SUN0.clone().negate(), ON=UP.clone().addScaledVector(SUN0,-UP.dot(SUN0)).normalize(), OE2=new V().crossVectors(ON,OE1);
+const HOME_T=2400;                            // ein Umlauf des Heimatplaneten = ein Tag: 40 Minuten
+const kep=r=>HOME_T*Math.pow(r/100,1.5);
+// spin: Eigendrehung in s (der Mond zeigt dem Heimatplaneten immer dieselbe Seite)
+const ORB=[{r:100,a:0,spin:1200},{r:22,a:2.2,moon:true,T:420,spin:420},{r:35,a:2.4,spin:300},{r:58,a:-1.3,spin:480},{r:210,a:-2.3,spin:900},{r:175,a:3.7,spin:600},{r:140,a:.75,spin:720}];
+ORB.forEach(o=>{if(!o.T)o.T=kep(o.r);});
+// Bahnen wachsen langsamer als die Planeten (5× größere Planeten → 2,5× weitere Bahnen), die Sonne wächst mit den Planeten
+const SUN_R=7000, sunPos=new V(), homeH=new V(), orbScale=()=>Math.pow(HOME.R/4000,.57), sunScale=()=>HOME.R/4000;
+let orbT=0;
+function orbAt(o,t,out){const a=o.a+2*Math.PI*t/o.T,r=o.r*1000*orbScale();return out.copy(OE1).multiplyScalar(Math.cos(a)*r).addScaledVector(OE2,Math.sin(a)*r);}
+// Planeten auf ihre Bahn setzen; pl.dc = wie weit sich jeder Planet seit dem letzten Mal bewegt hat
+// Der Heimatplanet dreht sich auch. Gerechnet wird aber so, als stünde er still: dafür drehen sich Sonne,
+// Bahnen und alle anderen Planeten rückwärts um ihn (homeQ). Von unten sieht das genauso aus.
+const homeQ=new THREE.Quaternion(), _qa=new THREE.Quaternion();
+function setOrbits(reset){
+  homeQ.setFromAxisAngle(ON,-2*Math.PI*orbT/ORB[0].spin);
+  orbAt(ORB[0],orbT,homeH);sunPos.copy(homeH).negate().applyQuaternion(homeQ);
+  PLANETS.forEach((pl,i)=>{
+    if(!pl.dc){pl.dc=new V();pl.c0=new V();pl.q=new THREE.Quaternion();pl.q0=new THREE.Quaternion();pl.dq=new THREE.Quaternion();}
+    pl.c0.copy(pl.c);pl.q0.copy(pl.q);
+    if(i>0){
+      const o=ORB[i];orbAt(o,orbT,pl.c);if(!o.moon)pl.c.sub(homeH);pl.c.applyQuaternion(homeQ);
+      pl.q.copy(homeQ).multiply(_qa.setFromAxisAngle(ON,2*Math.PI*orbT/o.spin+i));
+      pl.qi=(pl.qi||new THREE.Quaternion()).copy(pl.q).invert();
+    }
+    if(reset){pl.dc.set(0,0,0);pl.dq.identity();}
+    else{pl.dc.subVectors(pl.c,pl.c0);pl.dq.copy(pl.q).multiply(_qa.copy(pl.q0).invert());}
+  });
+}
+// Richtung von einem Punkt zur Sonne
+const sunDir=(p,out)=>out.copy(sunPos).sub(p).normalize();
 function placePlanets(){
   for(const pl of PLANETS){pl.R=HOME.R;scalePlanet(pl);}
-  ORBITS.forEach(([i,d,r])=>PLANETS[i].c.copy(new V(...d).normalize()).multiplyScalar(r*SPREAD*HOME.R/4000));
+  setOrbits(true);
 }
 placePlanets();
 
@@ -250,20 +283,35 @@ scene.add(new THREE.AmbientLight(0x22305a, 0.18));
 
 // Himmel (Sterne + Sonne) wandert mit der Kamera, damit er immer hinter allen Planeten liegt
 const sky = new THREE.Group(); scene.add(sky);
+const sunG = new THREE.Group(); scene.add(sunG);   // die Sonne selbst, in der Mitte des Sonnensystems
 const starMat=new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,transparent:true,fog:false});
 {
   const n=4000,a=new Float32Array(n*3);
   for(let i=0;i<n;i++){const d=randDir().multiplyScalar(2.6e6+rand()*6e5);a.set([d.x,d.y,d.z],i*3);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));
   sky.add(new THREE.Points(g,starMat));
-  const s=new THREE.Mesh(new THREE.SphereGeometry(100000,32,16),new THREE.MeshBasicMaterial({color:0xfff3b8,fog:false}));
-  s.position.copy(SUN).multiplyScalar(2e6);sky.add(s);
+  const s=new THREE.Mesh(new THREE.SphereGeometry(SUN_R,48,24),new THREE.MeshBasicMaterial({color:0xfff3b8,fog:false}));
+  sunG.add(s);
   const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
   const gr=x.createRadialGradient(128,128,0,128,128,128);
   gr.addColorStop(0,'rgba(255,240,170,1)');gr.addColorStop(.25,'rgba(255,210,90,.55)');gr.addColorStop(1,'rgba(255,160,40,0)');
   x.fillStyle=gr;x.fillRect(0,0,256,256);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
-  sp.scale.set(850000,850000,1);sp.position.copy(s.position);sky.add(sp);
+  sp.scale.set(SUN_R*8.5,SUN_R*8.5,1);sunG.add(sp);
+}
+// Bahnen als feine Ringe (um die Sonne, der Mond um den Heimatplaneten)
+const orbitMat=new THREE.LineBasicMaterial({color:0x8fa8ff,transparent:true,opacity:.35,fog:false,depthWrite:false});
+const orbitG=new THREE.Group(), moonOrbitG=new THREE.Group();scene.add(orbitG,moonOrbitG);
+ORB.forEach(o=>{
+  const pts=[];for(let i=0;i<=256;i++){const a=i/256*Math.PI*2;pts.push(OE1.clone().multiplyScalar(Math.cos(a)*o.r*1000).addScaledVector(OE2,Math.sin(a)*o.r*1000));}
+  (o.moon?moonOrbitG:orbitG).add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),orbitMat));
+});
+function placeSunAndOrbits(){
+  const k=orbScale();
+  sunG.position.copy(sunPos);sunG.scale.setScalar(sunScale());
+  orbitG.position.copy(sunPos);orbitG.scale.setScalar(k);moonOrbitG.scale.setScalar(k);
+  orbitG.quaternion.copy(homeQ);moonOrbitG.quaternion.copy(homeQ);
+  orbitMat.opacity=.35*starMat.opacity;
 }
 
 // ---------- Die Spielfigur ----------
@@ -307,9 +355,15 @@ function makeHero(){
   const cap=new THREE.Mesh(new THREE.SphereGeometry(.485,32,16,0,Math.PI*2,0,Math.PI*.42),hairM);cap.rotation.x=-.32;head.add(cap);
   [[0,.5,-.05,0,0],[.16,.46,-.02,0,-.5],[-.16,.46,-.02,0,.5],[0,.44,-.2,-.6,0],[.1,.47,.1,.4,-.3],[-.1,.47,.1,.4,.3]].forEach(([x,y,z,rx,rz])=>{
     const c=mesh(new THREE.ConeGeometry(.1,.3,8),hairM,x,y,z);c.rotation.set(rx,0,rz);head.add(c);});
+  // Astronautenhelm: Glaskugel mit Ring, nur auf fremden Planeten
+  const helmet=new THREE.Group();head.add(helmet);
+  helmet.add(new THREE.Mesh(new THREE.SphereGeometry(.66,32,24),new THREE.MeshStandardMaterial({color:0xd8f0ff,transparent:true,opacity:.4,roughness:.05,metalness:.2,emissive:0x1a3550,depthWrite:false})));
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.5,.09,10,28),grey);ring.position.y=-.5;ring.rotation.x=Math.PI/2;helmet.add(ring);
+  const lampH=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.12,10),orange);lampH.position.set(.38,.42,.3);lampH.rotation.x=Math.PI/2;helmet.add(lampH);
+  helmet.visible=false;
   g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
   scene.add(g);
-  return {g,body,legs,arms,head,eyes};
+  return {g,body,legs,arms,head,eyes,helmet};
 }
 const hero=makeHero();
 // Stirnlampe für die Nachtseite (eigenes Licht, damit sie auch in der Ich-Ansicht leuchtet)
@@ -386,7 +440,8 @@ function makeParticles(n,blending){
       if(!any) alive=0;
       aPos.needsUpdate=aCol.needsUpdate=aAl.needsUpdate=aSz.needsUpdate=true;
     },
-    clear(){life.fill(0);al.fill(0);aAl.needsUpdate=true;}
+    clear(){life.fill(0);al.fill(0);aAl.needsUpdate=true;},
+    shift(d){if(!alive)return;for(let i=0;i<n;i++)if(life[i]>0){pos[i*3]+=d.x;pos[i*3+1]+=d.y;pos[i*3+2]+=d.z;}}
   };
 }
 const plasma=makeParticles(1600,THREE.AdditiveBlending);
@@ -501,6 +556,17 @@ const rocket=makeRocket();
 // ---------- Planeten bauen (grob, als Ganzes) ----------
 // Die grobe Kugel zeigt den Planeten aus der Ferne. In der Nähe liegt darüber ein feines Gebiet
 // (siehe „Detail-Gebiet“); dort wird die grobe Kugel im Shader nach unten weggedrückt.
+// Planetenkugeln werden vom echten Ort der Sonne aus beleuchtet, damit jeder Planet auf der richtigen Seite hell ist
+// (das gerichtete Licht passt nur in der Nähe dessen, was man steuert). Farben wie beim normalen Licht.
+const sunPosU={value:sunPos};
+function sunLight(sh){
+  sh.uniforms.uSunPos=sunPosU;
+  sh.vertexShader='varying vec3 vSunW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSunW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader='uniform vec3 uSunPos;\nvarying vec3 vSunW;\n'+sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+    '{vec3 sn=normalize(cross(dFdx(vSunW),dFdy(vSunW)));float sl=max(dot(sn,normalize(uSunPos-vSunW)),0.0);\n'+
+    'outgoingLight=diffuseColor.rgb*(vec3(0.024,0.034,0.064)+sl*vec3(1.45,1.373,1.248))+totalEmissiveRadiance;}\n'+
+    'gl_FragColor = vec4( outgoingLight, diffuseColor.a );');
+}
 function makeGroundMat(pl){
   const m=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true});
   pl.sinkU={c:{value:new V()},r:{value:0},d:{value:0}};
@@ -508,13 +574,14 @@ function makeGroundMat(pl){
     sh.uniforms.uSinkC=pl.sinkU.c;sh.uniforms.uSinkR=pl.sinkU.r;sh.uniforms.uSinkD=pl.sinkU.d;
     sh.vertexShader='uniform vec3 uSinkC;\nuniform float uSinkR;\nuniform float uSinkD;\n'+sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nif(uSinkR>0.0){float dd=distance(position,uSinkC);transformed-=normalize(position)*uSinkD*(1.0-smoothstep(uSinkR*0.8,uSinkR*0.985,dd));}');
+    sunLight(sh);
   };
   return m;
 }
 // Blauer Schimmer um den Planeten, von außen gesehen (eigener Shader, darum die logdepthbuf-Bausteine)
 function makeShell(pl){
   const m=new THREE.ShaderMaterial({
-    uniforms:{uColor:{value:new THREE.Color(pl.sky.glow)},uSun:{value:SUN},uAlpha:{value:1}},
+    uniforms:{uColor:{value:new THREE.Color(pl.sky.glow)},uSun:{value:SUN.clone()},uAlpha:{value:1}},
     vertexShader:`varying vec3 vN;
 varying vec3 vW;
 #include <common>
@@ -543,9 +610,11 @@ void main(){
   return new THREE.Mesh(new THREE.SphereGeometry(pl.R*1.06,96,64),m);
 }
 function waterMat(w){
-  if(w.lava) return new THREE.MeshLambertMaterial({color:w.color,emissive:0xff3a00,emissiveIntensity:.85});
-  if(w.frozen) return new THREE.MeshLambertMaterial({color:w.color});
-  return new THREE.MeshPhongMaterial({color:w.color,transparent:true,opacity:w.opacity||.84,shininess:80,specular:0x5a7a99});
+  const m=w.lava?new THREE.MeshLambertMaterial({color:w.color,emissive:0xff3a00,emissiveIntensity:.85})
+    :w.frozen?new THREE.MeshLambertMaterial({color:w.color})
+    :new THREE.MeshPhongMaterial({color:w.color,transparent:true,opacity:w.opacity||.84,shininess:80,specular:0x5a7a99});
+  m.onBeforeCompile=sunLight;
+  return m;
 }
 function buildCoarse(pl){
   if(pl.group){scene.remove(pl.group);pl.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});}
@@ -590,14 +659,17 @@ function extraH(pl,d){
   const r=runwayHAt(d); if(r!==null) h=Math.max(h,r);
   return h;
 }
+// Planeten drehen sich: Richtungen in der Welt erst in die Richtung auf dem Planeten umrechnen
+const _lh=new V(), _ls=new V(), _ll=new V(), _lp=new V();
+const toLocal=(pl,d,out)=>pl.qi?out.copy(d).applyQuaternion(pl.qi):d;
 function heroGround(pl,d){
-  let h=heightAt(pl,d);
+  let h=heightAt(pl,toLocal(pl,d,_lh));
   if(pl.water) h=Math.max(h,pl.water.frozen?0:-1.1);
   return Math.max(h,extraH(pl,d));
 }
-function solidH(pl,d){let h=heightAt(pl,d);if(pl.water)h=Math.max(h,0);return Math.max(h,extraH(pl,d));}
+function solidH(pl,d){let h=heightAt(pl,toLocal(pl,d,_ls));if(pl.water)h=Math.max(h,0);return Math.max(h,extraH(pl,d));}
 const solidR=(pl,d)=>pl.R+solidH(pl,d);
-const lavaAt=(pl,d)=>pl.water&&pl.water.lava&&heightAt(pl,d)<0&&extraH(pl,d)<-1e8;
+const lavaAt=(pl,d)=>pl.water&&pl.water.lava&&heightAt(pl,toLocal(pl,d,_ll))<0&&extraH(pl,d)<-1e8;
 
 // ---------- Landebahn ----------
 const RW_X=27, RW_W=8, RW_Z0=-60, RW_Z1=260, RW_STEP=4;
@@ -706,7 +778,7 @@ const ssto=makeSSTO();
 function makeVeh(kind,model){return {kind,model,pos:new V(),vel:new V(),q:new THREE.Quaternion(),landed:true,alive:true,thrust:false,onBase:true,gs:0,pa:0,pl:HOME,
   fuel:0,stage:1,fuel1:0,fuel2:0,vtol:false,lift:0};}
 // Treibstoff in Sekunden Vollgas
-const S1_THRUST=26, S1_FUEL=30, S2_THRUST=15, S2_FUEL=55, P_FUEL=120;
+const S1_THRUST=26, S1_FUEL=42, S2_THRUST=15, S2_FUEL=80, P_FUEL=150;
 const RK=makeVeh('rocket',rocket), PL=makeVeh('plane',ssto);
 const VEH=[RK,PL];
 let dropped=null;   // abgetrennte Stufe 1, die herunterfällt
@@ -817,6 +889,7 @@ function updatePatch(focus,force){
   const pl=nearest(focus),alt=focus.distanceTo(pl.c)-pl.R;
   if(alt>3000){if(patch.on){patch.on=false;patchGroup.visible=false;if(patch.pl)patch.pl.sinkU.r.value=0;}return;}
   const d=tmp3.copy(focus).sub(pl.c).normalize();
+  if(pl.qi)d.applyQuaternion(pl.qi);
   if(!force&&patch.on&&patch.pl===pl&&d.distanceTo(patch.c)*pl.R<70)return;
   buildPatch(pl,d.clone());
 }
@@ -824,6 +897,7 @@ function updatePatch(focus,force){
 // ---------- Spielzustand ----------
 const P={p:new V(),f:new V(),h:0,jump:0,vy:0,phase:0,blink:3};
 let cur=HOME;                       // Planet, auf dem die Figur steht
+let flagHintUntil=0;
 let firstPerson=false, secondPerson=false, camDist=9, rocketDist=22, planeDist=26, building=false;
 let mode='walk', veh=null;          // walk | board | fly | dead
 const heroPos=new V();
@@ -881,8 +955,8 @@ function setupHome(initial){
   buildCoarse(HOME);
   if(initial){
     const r=mulberry(99);
-    for(let t=0;t<8000;t++){const d=randDir(r),hn=heightAt(HOME,d)/HOME.HS;if(hn>.9&&hn<3&&d.dot(SUN)>.55){P.p.copy(d);break;}}
-    if(P.p.lengthSq()===0)P.p.copy(SUN);
+    for(let t=0;t<8000;t++){const d=randDir(r),hn=heightAt(HOME,d)/HOME.HS;if(hn>.9&&hn<3&&d.dot(SUN0)>.55){P.p.copy(d);break;}}
+    if(P.p.lengthSq()===0)P.p.copy(SUN0);
     P.f.copy(Math.abs(P.p.y)<.9?UP:AX).cross(P.p).normalize();
   }
   runwayReady=false;
@@ -963,7 +1037,7 @@ addEventListener('keydown',e=>{
     if(e.code==='KeyM'){muted=!muted;if(master)master.gain.value=muted?0:.55;}
     if(e.key==='+'||e.code==='NumpadAdd') setSize(sizeIdx+1);
     if(e.key==='-'||e.code==='NumpadSubtract') setSize(sizeIdx-1);
-    const n=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code); if(n>=0) setSize(n);
+    const n=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(e.code); if(n>=0) setSize(n);
   }
   setKey(e,true);
 });
@@ -1098,10 +1172,12 @@ function updateWalk(dt,now){
   const nearTower=cur===HOME&&RK.alive&&RK.onBase&&RK.landed&&heroPos.distanceTo(towerBase)<3.4;
   const nearRocket=RK.alive&&!RK.onBase&&RK.landed&&RK.pl===cur&&heroPos.distanceTo(RK.pos)<4.8;
   const nearPlane=PL.alive&&PL.landed&&PL.gs<1&&PL.pl===cur&&heroPos.distanceTo(PL.pos)<9.5;
-  if(nearTower) hint('<b>E</b> mit dem Kran zur Rakete');
+  if(performance.now()<flagHintUntil);
+  else if(nearTower) hint('<b>E</b> mit dem Kran zur Rakete');
   else if(nearRocket) hint('<b>E</b> in die Rakete einsteigen');
   else if(nearPlane) hint('<b>E</b> ins SSTO einsteigen');
   else if(hintTimer<=0) hint('');
+  if(wantF) plantFlag();
   if(wantE&&nearTower) startBoard();
   else if(wantE&&nearRocket) enterVehicle(RK);
   else if(wantE&&nearPlane) enterVehicle(PL);
@@ -1191,7 +1267,7 @@ function pickSite(pl,from){
   let best=null,bs=1e9;const c=new V();
   for(let i=0;i<220;i++){
     if(i===0)c.copy(d0);else c.copy(d0).addScaledVector(randDir(r),.02+.28*r()).normalize();
-    const h=heightAt(pl,c),wet=pl.water&&h<.4,sc=c.angleTo(d0)+(wet?10:0)+(lavaAt(pl,c)?20:0);
+    const h=heightAt(pl,toLocal(pl,c,_lp)),wet=pl.water&&h<.4,sc=c.angleTo(d0)+(wet?10:0)+(lavaAt(pl,c)?20:0);
     if(sc<bs){bs=sc;best=c.clone();}
   }
   return best;
@@ -1203,8 +1279,8 @@ function toggleAP(){
   if(AP.on){apOff('Autopilot aus');return;}
   if(veh.landed){hint('Erst abheben, dann <b>L</b> drücken');hintTimer=2.5;return;}
   const pl=aimPl||nearest(veh.pos);
-  AP.on=true;AP.pl=pl;AP.d.copy(pickSite(pl,veh.pos));
-  AP.L.copy(pl.c).addScaledVector(AP.d,solidR(pl,AP.d)+.3);
+  AP.on=true;AP.pl=pl;AP.d.copy(pickSite(pl,veh.pos));AP.dl=(AP.dl||new V()).copy(AP.d).applyQuaternion(pl.qi||_qa.identity());
+  AP.h=solidR(pl,AP.d)+.3;AP.L.copy(pl.c).addScaledVector(AP.d,AP.h);
   if(veh===PL)PL.vtol=true;
   hint('🤖 <b>Landeautomatik:</b> fliege nach '+pl.name+' · <b>L</b> aus');hintTimer=3.5;
 }
@@ -1217,6 +1293,9 @@ function apStep(v,dt,maxA){
   if(dist<40)sp=Math.min(sp,1.2+dist*.12);
   // von oben anfliegen: Zielpunkt liegt erst hoch über dem Landeplatz und sinkt mit der Entfernung
   apV.copy(AP.L).addScaledVector(AP.d,Math.min(dist*.5,2500)).sub(v.pos).normalize().multiplyScalar(sp);
+  // nicht in die Sonne fliegen: in ihrer Nähe nach außen ausweichen
+  const so=apY.copy(v.pos).sub(sunPos),sd=so.length(),sr=SUN_R*sunScale()*2.5;
+  if(sd<sr)apV.addScaledVector(so,sp*1.5*(1-sd/sr)/sd);
   gravity(v.pos,gv);
   acc.copy(apV).sub(v.vel).multiplyScalar(1.2).sub(gv);
   const mag=Math.min(acc.length(),maxA);
@@ -1572,7 +1651,7 @@ function updateSky(){
   }
   for(const p of PLANETS)if(p.shell)p.shell.material.uniforms.uAlpha.value=1;
   if(!pl){scene.background.copy(SPACE);scene.fog.density=0;starMat.opacity=1;return;}
-  const s=tmp.copy(cam.position).sub(pl.c).normalize().dot(SUN);
+  const s=tmp.copy(cam.position).sub(pl.c).normalize().dot(sunDir(pl.c,tmp2));
   day=clamp((s+.12)/.4,0,1);
   const dusk=clamp(1-Math.abs(s-.02)/.22,0,1);
   dayC.set(pl.sky.color);
@@ -1625,10 +1704,38 @@ function groundDust(pos,dirT,dt){
     smoke.spawn(gp,t.multiplyScalar(8+Math.random()*8).addScaledVector(dir,1.5),1.2+Math.random(),[.78,.74,.68],[.55,.52,.5],1.5,6,.55*(1-alt/10),1.2,0);
   }
 }
+const _ld=new V();
+// Planeten weiterbewegen und alles mitnehmen, was auf ihnen steht oder in ihrer Nähe ist
+function updateOrbits(dt){
+  orbT+=dt;setOrbits(false);
+  for(const pl of PLANETS)if(pl.group){pl.group.position.copy(pl.c);pl.group.quaternion.copy(pl.q);}
+  if(patch.pl){patchGroup.position.copy(patch.pl.c);patchGroup.quaternion.copy(patch.pl.q);}
+  // Fahrzeuge: am Boden und in der Nähe drehen sie mit dem Planeten mit, weiter draußen nur mitgeschoben
+  for(const v of VEH){
+    if(!v.alive)continue;
+    const pl=v.landed?v.pl:nearest(v.pos);
+    if(v.landed||v.pos.distanceTo(pl.c)<pl.R*2){
+      v.pos.sub(pl.c0).applyQuaternion(pl.dq).add(pl.c);v.vel.applyQuaternion(pl.dq);v.q.premultiply(pl.dq);
+    }else v.pos.add(pl.dc);
+  }
+  // die Figur dreht mit ihrem Planeten mit
+  if(mode==='walk'&&cur!==HOME){P.p.applyQuaternion(cur.dq);P.f.applyQuaternion(cur.dq);}
+  if(dropped)dropped.o.position.add(nearest(dropped.o.position).dc);
+  for(const b of debris)b.o.position.add(nearest(b.o.position).dc);
+  const fd=nearest(focus).dc;
+  plasma.shift(fd);fire.shift(fd);smoke.shift(fd);buoyC.add(fd);
+  flash.position.add(fd);boomLight.position.add(fd);
+  if(mode==='dead'){boomAt.add(fd);camPos.add(fd);lastTarget.add(fd);}
+  if(AP.on){AP.d.copy(AP.dl).applyQuaternion(AP.pl.q);AP.L.copy(AP.pl.c).addScaledVector(AP.d,AP.h);}
+  for(const f of flags){f.g.position.copy(f.pl.c).addScaledVector(_ld.copy(f.dl).applyQuaternion(f.pl.q),f.r);f.g.quaternion.copy(f.pl.q).multiply(f.ql);}
+  for(const pl of PLANETS)if(pl.shell)sunDir(pl.c,pl.shell.material.uniforms.uSun.value);
+  placeSunAndOrbits();
+}
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000); last=now;
   if(building) return;
+  updateOrbits(dt);
   const pressedE=wantE;
   let bob=0;
   if(mode==='walk') bob=updateWalk(dt,now);
@@ -1669,7 +1776,8 @@ function frame(now){
   }
   if(thrustGain)thrustGain.gain.setTargetAtTime((burnR||burnP)&&!muted?.32:liftP&&!muted?.12+.2*PL.lift:0,AC.currentTime,.05);
   plasma.update(dt);fire.update(dt);smoke.update(dt);
-  updateDebris(dt);updateDropped(dt);
+  updateDebris(dt);updateDropped(dt);waveFlags(now);
+  hero.helmet.visible=cur!==HOME;
   if(mode!=='board') cabin.position.y+=(0-cabin.position.y)*Math.min(1,dt*1.5);
   beaconT+=dt;beacon.visible=(beaconT%1.2)<.6;
   if(flash.visible){const s=flash.scale.x+dt*40,mx=flash.userData.max||16;flash.scale.setScalar(s);flash.material.opacity=Math.max(0,1-s/mx);if(s>mx)flash.visible=false;}
@@ -1682,6 +1790,8 @@ function frame(now){
   updatePatch(focus,false);
   lamp.position.copy(heroPos).addScaledVector(P.p,2.4).addScaledVector(P.f,1.4);
   lamp.intensity=mode==='walk'?1.2:0;
+  sunDir(focus,SUN);
+  if(mode==='fly'&&veh.pos.distanceTo(sunPos)<SUN_R*sunScale()*1.15){explode();hint('☀️ <b>Viel zu heiß!</b> Nicht in die Sonne fliegen …');}
   sun.target.position.copy(focus);
   sun.position.copy(focus).addScaledVector(SUN,200);
 
@@ -1777,11 +1887,60 @@ function frame(now){
   if(z!==zoneState){zoneState=z;zoneTxt.textContent=z;zone.classList.toggle('night',s<-.08);}
   renderer.render(scene,cam);
 }
+// ---------- Flaggen ----------
+// Auf jedem fremden Planeten kann man mit F eine Flagge setzen. Sie steht fest und wandert mit dem Planeten.
+const flags=[], flagged=new Set();
+const flagTex=(()=>{
+  const c=document.createElement('canvas');c.width=128;c.height=80;const x=c.getContext('2d');
+  x.fillStyle='#3d86ff';x.fillRect(0,0,128,80);
+  x.fillStyle='#ffffff';x.fillRect(0,0,128,6);x.fillRect(0,74,128,6);
+  x.fillStyle='#4fbf5a';x.beginPath();x.arc(44,40,22,0,Math.PI*2);x.fill();
+  x.fillStyle='#2f86d6';x.beginPath();x.arc(36,46,9,0,Math.PI*2);x.fill();x.beginPath();x.arc(54,30,6,0,Math.PI*2);x.fill();
+  x.fillStyle='#ffd84a';x.beginPath();
+  for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?7:16;x.lineTo(94+Math.cos(a)*r,40+Math.sin(a)*r);}
+  x.fill();
+  return new THREE.CanvasTexture(c);})();
+function makeFlag(){
+  const g=new THREE.Group();
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,2.9,10),M.grey);pole.position.y=1.45;g.add(pole);
+  const top=new THREE.Mesh(new THREE.SphereGeometry(.11,12,8),new THREE.MeshStandardMaterial({color:0xffd84a,metalness:.5,roughness:.3}));top.position.y=2.95;g.add(top);
+  const geo=new THREE.PlaneGeometry(1.5,.95,12,4);geo.translate(.78,0,0);
+  const cloth=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:flagTex,side:THREE.DoubleSide,roughness:.8}));cloth.position.y=2.35;g.add(cloth);
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  scene.add(g);
+  return {g,cloth,base:Float32Array.from(geo.attributes.position.array)};
+}
+function plantFlag(){
+  if(cur===HOME){hint('🚩 Flaggen setzt man auf <b>anderen</b> Planeten – flieg los!');hintTimer=2.5;return;}
+  const d=heroPos.clone().addScaledVector(P.f,1.3).sub(cur.c).normalize();
+  const f=makeFlag();f.pl=cur;f.d=d;f.r=cur.R+heroGround(cur,d)-.05;
+  f.g.position.copy(cur.c).addScaledVector(d,f.r);
+  const z=P.f.clone().negate().addScaledVector(d,P.f.dot(d)).normalize(), x=new V().crossVectors(d,z);
+  basisQ(f.g.quaternion,x,d,z);
+  const qi=cur.qi||new THREE.Quaternion();
+  f.dl=d.clone().applyQuaternion(qi);f.ql=qi.clone().multiply(f.g.quaternion);
+  flags.push(f);
+  if(flags.length>40){const o=flags.shift();scene.remove(o.g);}
+  flagged.add(cur.name);
+  const n=flagged.size, all=PLANETS.length-1;
+  hint(n>=all?'🎉 <b>Alle '+all+' Planeten erobert!</b> Überall weht deine Flagge.':'🚩 Flagge auf <b>'+cur.name+'</b> gesetzt! ('+n+' von '+all+' Planeten)');
+  hintTimer=3.5;flagHintUntil=performance.now()+3500;boom(false);
+}
+function waveFlags(now){
+  const t=now/1000;
+  for(const f of flags){
+    if(f.g.position.distanceTo(cam.position)>300)continue;
+    const a=f.cloth.geometry.attributes.position;
+    for(let i=0;i<a.count;i++){const x=f.base[i*3];a.setZ(i,Math.sin(x*3.2-t*5+f.r)*.09*x);}
+    a.needsUpdate=true;
+  }
+}
+
 // Nur für automatische Tests: ?debug an der Adresse
-if(location.search.includes('debug')) window.__dbg={P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
+if(location.search.includes('debug')) window.__dbg={P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
   goToTower(){placeHero(HOME,padLocal(TOWER_X+1.6,0,-1.6),padLocal(TOWER_X,0,0));},
   goToPlane(){placeHero(HOME,PL.pos.clone().addScaledVector(tmp.set(-1,0,0).applyQuaternion(PL.q),8.5),PL.pos);},
-  hoverOver(i,alt){const pl=PLANETS[i],d=tmp.copy(SUN);veh.pos.copy(pl.c).addScaledVector(d,pl.R+solidH(pl,d)+alt);veh.vel.set(0,0,0);
+  hoverOver(i,alt){const pl=PLANETS[i],d=sunDir(pl.c,tmp);veh.pos.copy(pl.c).addScaledVector(d,pl.R+solidH(pl,d)+alt);veh.vel.set(0,0,0);
     const z=new V(0,1,0);z.addScaledVector(d,-z.dot(d)).normalize();basisQ(veh.q,new V().crossVectors(d,z),d.clone(),z);veh.landed=false;snapCam=true;}};
 init();
 requestAnimationFrame(frame);

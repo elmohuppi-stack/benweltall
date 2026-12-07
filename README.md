@@ -2,7 +2,7 @@
 
 Ein kleines 3D-Weltraumspiel im Browser. Ein kleiner Astronaut läuft über einen Spielzeug-Planeten. Eine Seite liegt in der Sonne, die andere im Dunkeln. Der Stil ist verspielt und warm, wie ein Weltraum aus einem Kinderbuch.
 
-**Stand (7. Dezember 2026):** Heimatplanet (Radius 4 000) mit Atmosphäre und blauem Himmel, Startplatz, Kran und zweistufige Rakete, Landebahn mit flugfähigem SSTO (mit VTOL-Schwebemodus), begrenzter Treibstoff und sechs weitere, gleich große Planeten im All (14 bis 130 km entfernt): Mondkrümel, Glutball, Sandkorn, Eisperle, Lilawelt, Ozeana. Alles in einer HTML-Datei. Online unter <https://games.elmarhepp.de/games/benweltall/>. Wie es weitergeht, steht in [docs/ROADMAP.md](docs/ROADMAP.md).
+**Stand (7. Dezember 2026):** Heimatplanet (Radius 20 km) mit Atmosphäre und blauem Himmel, Startplatz, Kran und zweistufige Rakete, Landebahn mit flugfähigem SSTO (mit VTOL-Schwebemodus), begrenzter Treibstoff und ein Sonnensystem: Sonne in der Mitte, fünf weitere, gleich große Planeten auf Umlaufbahnen und der Mond Mondkrümel; Flaggen setzen, Helm auf fremden Planeten: Mondkrümel, Glutball, Sandkorn, Eisperle, Lilawelt, Ozeana. Alles in einer HTML-Datei. Online unter <https://games.elmarhepp.de/games/benweltall/>. Wie es weitergeht, steht in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Starten
 
@@ -20,9 +20,10 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | A / D | nach links / rechts drehen |
 | Shift | rennen |
 | Leertaste | springen |
+| F | Flagge setzen (nur auf fremden Planeten) |
 | E | am Kran: mit dem Aufzug in die Rakete · an der gelandeten Rakete oder am SSTO: einsteigen |
 | V | Ansicht wechseln: dritte Person → erste Person (durch die Augen) → zweite Person (Kamera vor der Figur, schaut sie an) |
-| 1 – 4, + / − | Größe des Heimatplaneten: 10×, 30×, 100×, 200× |
+| 1 – 5, + / − | Größe aller Planeten: 10×, 30×, 100×, 200×, 500× (Start: 500×, Radius 20 km) |
 | M | Ton an/aus |
 | Ziehen / Touchpad mit 2 Fingern wischen | Kamera drehen (Doppelklick: zurück; nach kurzer Pause schwenkt sie von selbst zurück, auch im Flug) |
 | Mausrad / Touchpad-Pinch | Abstand der Kamera |
@@ -40,11 +41,11 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | E | aussteigen (nur gelandet) |
 | N | Notruf: zurück zum Startplatz, Tank voll |
 
-Die Rakete hat zwei Stufen wie in KSP. Stufe 1 hat viel Schub (26) und Treibstoff für 30 Sekunden. Ist sie leer, trennt man sie mit der Leertaste ab; sie fällt herunter und zerschellt. Stufe 2 mit Fenster und Tür hat ein kleines Triebwerk (Schub 15, 55 Sekunden) und klappt Landebeine aus. Die Fluganzeige zeigt die Stufe und einen Tankbalken.
+Die Rakete hat zwei Stufen wie in KSP. Stufe 1 hat viel Schub (26) und Treibstoff für 42 Sekunden. Ist sie leer, trennt man sie mit der Leertaste ab; sie fällt herunter und zerschellt. Stufe 2 mit Fenster und Tür hat ein kleines Triebwerk (Schub 15, 80 Sekunden) und klappt Landebeine aus. Die Fluganzeige zeigt die Stufe und einen Tankbalken.
 
 Kamera im Flug (Taste C): **Folgen** hängt hinter dem Triebwerk und schaut in Richtung der Nase. **Ziel** schaut über die Rakete hinweg auf den Zielplaneten, bei der Landung von oben auf den Landeplatz. **Seite** ist die Ansicht schräg von der Seite, wie am Boden. **Auto** (Standard) nimmt „Folgen“ und mit Autopilot „Ziel“, denn beim Bremsen zeigt die Nase vom Planeten weg.
 
-**Ziel anvisieren und Landeautomatik** (Rakete und SSTO): Ein grüner Kreis zeigt, wohin die Nase zeigt. Der Planet darin wird mit 🎯 als Ziel markiert. **L** schaltet den Autopiloten ein. Er fliegt zum Ziel oder, ohne Ziel, zum nächsten Planeten, sucht einen Landeplatz ohne Wasser und Lava, bremst rechtzeitig und setzt senkrecht auf. Die Rakete trennt dabei Stufe 1 selbst ab, das SSTO fliegt mit den VTOL-Düsen. Reicht der Treibstoff nicht, nimmt der Autopilot einen Reservetank. Auf langen Strecken läuft der Autopilot im Zeitraffer (bis 8×, Anzeige ⏩); der Flug nach Ozeana (130 km) dauert etwa zweieinhalb Minuten.
+**Ziel anvisieren und Landeautomatik** (Rakete und SSTO): Ein grüner Kreis zeigt, wohin die Nase zeigt. Der Planet darin wird mit 🎯 als Ziel markiert. **L** schaltet den Autopiloten ein. Er fliegt zum Ziel oder, ohne Ziel, zum nächsten Planeten, sucht einen Landeplatz ohne Wasser und Lava, bremst rechtzeitig und setzt senkrecht auf. Die Rakete trennt dabei Stufe 1 selbst ab, das SSTO fliegt mit den VTOL-Düsen. Reicht der Treibstoff nicht, nimmt der Autopilot einen Reservetank. Auf langen Strecken läuft der Autopilot im Zeitraffer (bis 8×, Anzeige ⏩); ein Flug zu einem anderen Planeten dauert je nach Lage etwa zwei bis vier Minuten.
 
 Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Rakete, und man steht kurz darauf wieder neben einer neuen Rakete auf dem Startplatz.
 
@@ -74,9 +75,17 @@ Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Raket
 
 So kann das SSTO senkrecht starten und landen.
 
-Treibstoff: Der Tank reicht für 120 Sekunden Vollgas im All. In der Luft atmen die Triebwerke Luft und brauchen nur ein Viertel. Schweben kostet je nach Schub. Auf der Landebahn oder am Startplatz zu Hause wird im Stand aufgetankt.
+Treibstoff: Der Tank reicht für 150 Sekunden Vollgas im All. In der Luft atmen die Triebwerke Luft und brauchen nur ein Viertel. Schweben kostet je nach Schub. Auf der Landebahn oder am Startplatz zu Hause wird im Stand aufgetankt.
 
 Landen: flach und langsam sinken (weniger als 8 m/s nach unten). Lava ist tödlich, zu Fuß und beim Landen. Die Kamera hängt fest hinter dem SSTO und dreht bei Loopings mit.
+
+## Sonnensystem
+
+Die Sonne steht in der Mitte. Glutball (87 km), Sandkorn (145 km), Mein Planet (250 km), Ozeana (350 km), Lilawelt (440 km) und Eisperle (525 km) kreisen um sie; Mondkrümel kreist in 55 km Abstand um den Heimatplaneten. Alle Planeten haben 20 km Radius. Werden sie mit 1 – 5 kleiner oder größer, wachsen die Bahnen langsamer mit (5× größere Planeten → 2,5× weitere Bahnen), die Sonne wächst wie die Planeten. Die Bahnen sind im All als feine Linien zu sehen. Alle Planeten drehen sich außerdem um sich selbst: der Heimatplanet in 20 Minuten, Glutball in 5, Sandkorn in 8, Lilawelt in 10, Ozeana in 12, Eisperle in 15 Minuten. Mondkrümel dreht sich genau so schnell, wie er um den Heimatplaneten kreist, und zeigt ihm deshalb immer dieselbe Seite. Ein Tag auf dem Heimatplanet (Drehung plus Umlauf von 40 Minuten) dauert 40 Minuten: Der Startplatz liegt mal in der Sonne, mal in der Nacht.
+
+Gerechnet wird vom Heimatplaneten aus: Er bleibt im Ursprung und steht still, Sonne, Bahnen und andere Planeten wandern und drehen sich um ihn herum – von unten sieht das aus, als drehe er sich. Was auf einem anderen Planeten steht oder in seiner Nähe fliegt, wird mit ihm mitbewegt und mitgedreht; deshalb kann man auf einem fahrenden Planeten ganz normal landen. Jeder Planet wird von der echten Sonnenposition aus beleuchtet. Wer zu nah an die Sonne fliegt, verglüht.
+
+Auf fremden Planeten trägt die Figur einen Astronautenhelm. Mit **F** setzt sie eine Flagge; die Anzeige zählt, auf wie vielen der sechs Planeten schon eine Flagge weht.
 
 ## Was im Spiel steckt
 
