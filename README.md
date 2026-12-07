@@ -2,7 +2,7 @@
 
 Ein kleines 3D-Weltraumspiel im Browser. Ein kleiner Astronaut läuft über einen Spielzeug-Planeten. Eine Seite liegt in der Sonne, die andere im Dunkeln. Der Stil ist verspielt und warm, wie ein Weltraum aus einem Kinderbuch.
 
-**Stand (7. Dezember 2026):** Heimatplanet (Radius 4 000) mit Startplatz, Kran und Rakete, Landebahn mit flugfähigem SSTO und sechs weitere Planeten im All: Mondkrümel, Glutball, Sandkorn, Eisperle, Lilawelt, Ozeana. Alles in einer HTML-Datei. Online unter <https://games.elmarhepp.de/games/benweltall/>. Wie es weitergeht, steht in [docs/ROADMAP.md](docs/ROADMAP.md).
+**Stand (7. Dezember 2026):** Heimatplanet (Radius 4 000) mit Atmosphäre und blauem Himmel, Startplatz, Kran und zweistufige Rakete, Landebahn mit flugfähigem SSTO (mit VTOL-Schwebemodus), begrenzter Treibstoff und sechs weitere, gleich große Planeten im All: Mondkrümel, Glutball, Sandkorn, Eisperle, Lilawelt, Ozeana. Alles in einer HTML-Datei. Online unter <https://games.elmarhepp.de/games/benweltall/>. Wie es weitergeht, steht in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Starten
 
@@ -33,8 +33,11 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | Shift | Plasma-Schub |
 | W / S | Nase runter / hoch |
 | A / D | nach links / rechts |
+| Leertaste | Stufe 1 abtrennen |
 | E | aussteigen (nur gelandet) |
-| N | Notruf: zurück zum Startplatz |
+| N | Notruf: zurück zum Startplatz, Tank voll |
+
+Die Rakete hat zwei Stufen wie in KSP. Stufe 1 hat viel Schub (26) und Treibstoff für 30 Sekunden. Ist sie leer, trennt man sie mit der Leertaste ab; sie fällt herunter und zerschellt. Stufe 2 mit Fenster und Tür hat ein kleines Triebwerk (Schub 15, 55 Sekunden) und klappt Landebeine aus. Die Fluganzeige zeigt die Stufe und einen Tankbalken.
 
 Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Rakete, und man steht kurz darauf wieder neben einer neuen Rakete auf dem Startplatz.
 
@@ -43,13 +46,28 @@ Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Raket
 | Taste | Wirkung |
 |---|---|
 | Shift | Schub |
-| A / D | am Boden lenken, in der Luft links / rechts |
+| Q / E | nach links / rechts fliegen (am Boden: lenken) |
+| A / D | am Boden lenken, in der Luft kippen |
 | S | ab Tempo 45 hochziehen und abheben |
 | W / S | in der Luft Nase runter / hoch |
-| E | aussteigen (wenn es steht) |
-| N | Notruf: zurück auf die Landebahn |
+| Leertaste | VTOL an/aus |
+| F | aussteigen (wenn es steht) |
+| N | Notruf: zurück auf die Landebahn, Tank voll |
 
-Landen: flach und langsam sinken (weniger als 8 m/s nach unten). Lava ist tödlich, zu Fuß und beim Landen.
+**VTOL-Modus** (Leertaste): Das SSTO richtet sich waagerecht aus und bleibt über dem nächsten Planeten stehen. Hubdüsen unter Flügeln und Nase halten es in der Luft.
+
+| Taste | Wirkung im VTOL-Modus |
+|---|---|
+| Shift / X | steigen / sinken (dicht am Boden sanft) |
+| W / S | vor / zurück |
+| A / D | zur Seite |
+| Q / E | drehen |
+
+So kann das SSTO senkrecht starten und landen.
+
+Treibstoff: Der Tank reicht für 120 Sekunden Vollgas im All. In der Luft atmen die Triebwerke Luft und brauchen nur ein Viertel. Schweben kostet je nach Schub. Auf der Landebahn oder am Startplatz zu Hause wird im Stand aufgetankt.
+
+Landen: flach und langsam sinken (weniger als 8 m/s nach unten). Lava ist tödlich, zu Fuß und beim Landen. Die Kamera hängt fest hinter dem SSTO und dreht bei Loopings mit.
 
 ## Was im Spiel steckt
 
@@ -63,7 +81,7 @@ Landen: flach und langsam sinken (weniger als 8 m/s nach unten). Lava ist tödli
 
 ```
 .
-├── index.html           das ganze Spiel: Seite, HUD, Three.js-Code (rund 1 300 Zeilen)
+├── index.html           das ganze Spiel: Seite, HUD, Three.js-Code (rund 1 600 Zeilen)
 ├── vendor/              Three.js r128 (three.min.js aus npm three@0.128.0), Schrift Baloo 2
 ├── icons/benweltall.svg Favicon
 ├── scripts/to-games.sh  Kopie in die Spielesammlung ../games
