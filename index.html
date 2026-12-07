@@ -86,7 +86,8 @@ canvas{display:block}
   <b>Leertaste</b> springen<br>
   <b>Shift</b> rennen<br>
   <b>M</b> Ton an/aus<br>
-  <b>Mausrad</b> Kamera-Abstand
+  <b>Ziehen</b> Kamera drehen (Touchpad: 2 Finger)<br>
+  <b>Mausrad</b> Kamera-Abstand (Touchpad: Pinch)
   </div>
   <div id="helpFly" class="hide">
   <b>Shift</b> Plasma-Schub<br>
@@ -99,7 +100,8 @@ canvas{display:block}
   <b>E</b> aussteigen (gelandet)<br>
   <b>N</b> Notruf: zurück zum Startplatz<br>
   <b>M</b> Ton an/aus<br>
-  <b>Mausrad</b> Kamera-Abstand<br>
+  <b>Ziehen</b> Kamera drehen (Touchpad: 2 Finger)<br>
+  <b>Mausrad</b> Kamera-Abstand (Touchpad: Pinch)<br>
   <span style="opacity:.8">Sanft landen: Tempo unter 12!</span>
   </div>
   <div id="helpPlane" class="hide">
@@ -218,9 +220,10 @@ planet({name:'Ozeana',seed:17,g:9,atm:1.1,atmH:300,water:{color:0x1f6fd6,opacity
 // Alle Planeten sind so groß wie der Heimatplanet. Lage im All (Heimatplanet im Ursprung),
 // die Abstände gelten für Radius 4 000 und wachsen mit der Größe mit. Die Planeten stehen still.
 const ORBITS=[[1,[.2,.15,-1],14000],[2,[1,.12,.35],22000],[3,[-.6,.1,.85],28000],[4,[-1,.28,-.3],36000],[5,[.3,-.25,1],44000],[6,[.55,.3,-.8],52000]];
+const SPREAD=2.5;   // Abstände der Planeten (2,5× weiter auseinander als früher)
 function placePlanets(){
   for(const pl of PLANETS){pl.R=HOME.R;scalePlanet(pl);}
-  ORBITS.forEach(([i,d,r])=>PLANETS[i].c.copy(new V(...d).normalize()).multiplyScalar(r*HOME.R/4000));
+  ORBITS.forEach(([i,d,r])=>PLANETS[i].c.copy(new V(...d).normalize()).multiplyScalar(r*SPREAD*HOME.R/4000));
 }
 placePlanets();
 
@@ -966,11 +969,26 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>setKey(e,false));
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;document.querySelectorAll('.k').forEach(x=>x.classList.remove('on'));});
+// Kamera drehen: Touchpad mit zwei Fingern wischen oder mit Maus/Touchpad ziehen. Zoomen: Pinch (Touchpad) oder Mausrad.
+// Doppelklick stellt zurück; nach einer kurzen Pause schwenkt die Kamera von selbst zurück.
+let orbYaw=0, orbPitch=0, orbIdle=9, dragging=false, dragX=0, dragY=0;
+function orbit(dx,dy){orbYaw-=dx*.006;orbPitch=clamp(orbPitch+dy*.006,-1.1,1.1);orbIdle=0;}
+function zoom(d){
+  if(mode==='fly'&&veh.kind==='plane') planeDist=clamp(planeDist+d*.02,12,90);
+  else if(mode==='fly'||mode==='dead') rocketDist=clamp(rocketDist+d*.02,10,90);
+  else camDist=clamp(camDist+d*.01,5,30);
+}
 addEventListener('wheel',e=>{
-  if(mode==='fly'&&veh.kind==='plane') planeDist=clamp(planeDist+e.deltaY*.02,12,90);
-  else if(mode==='fly'||mode==='dead') rocketDist=clamp(rocketDist+e.deltaY*.02,10,90);
-  else camDist=clamp(camDist+e.deltaY*.01,5,30);
-},{passive:true});
+  // Mausrad: grobe ganze Schritte nur in Y; Touchpad: feine Werte, oft auch in X; Pinch kommt als Rad mit Strg
+  const wheel=e.deltaMode!==0||(e.deltaX===0&&Math.abs(e.deltaY)>=40&&Number.isInteger(e.deltaY));
+  if(e.ctrlKey){e.preventDefault();zoom(e.deltaY*6);}
+  else if(wheel) zoom(e.deltaY);
+  else orbit(-e.deltaX,-e.deltaY);
+},{passive:false});
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragX=e.clientX;dragY=e.clientY;});
+addEventListener('pointermove',e=>{if(!dragging)return;orbit(e.clientX-dragX,e.clientY-dragY);dragX=e.clientX;dragY=e.clientY;});
+addEventListener('pointerup',()=>{dragging=false;});
+renderer.domElement.addEventListener('dblclick',()=>{orbYaw=orbPitch=0;});
 const start=document.getElementById('start');
 start.addEventListener('click',()=>{start.classList.add('hide');window.focus();initAudio();if(AC&&AC.state==='suspended')AC.resume();});
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);updatePtScale();});
@@ -1178,6 +1196,8 @@ function pickSite(pl,from){
   }
   return best;
 }
+// Zeitraffer auf langen Strecken: mehrere Schritte pro Bild, kurz vor der Landung wieder normal
+function apWarp(v){return AP.on?Math.round(clamp(v.pos.distanceTo(AP.L)/6000,1,8)):1;}
 function apOff(msg){AP.on=false;AP.reserve=false;if(msg){hint(msg);hintTimer=3;}}
 function toggleAP(){
   if(AP.on){apOff('Autopilot aus');return;}
@@ -1218,9 +1238,10 @@ function updateRocket(dt){
   const apOn=AP.on;
   if(apOn){
     if(v.stage===1&&v.fuel1<=0)stage();
-    const fk=v.stage===1?'fuel1':'fuel2',f=apStep(v,dt,v.stage===1?S1_THRUST:S2_THRUST);
+    const fk=v.stage===1?'fuel1':'fuel2',nw=apWarp(v);let f=0;
+    for(let i=0;i<nw;i++)f=apStep(v,dt,v.stage===1?S1_THRUST:S2_THRUST);
     v.thrust=f>.04;
-    if(v.thrust){if(v[fk]>0)v[fk]=Math.max(0,v[fk]-dt*f);else if(!AP.reserve){AP.reserve=true;hint('🤖 Tank leer – der Autopilot nimmt den Reservetank');hintTimer=3;}}
+    if(v.thrust){if(v[fk]>0)v[fk]=Math.max(0,v[fk]-dt*f*nw);else if(!AP.reserve){AP.reserve=true;hint('🤖 Tank leer – der Autopilot nimmt den Reservetank');hintTimer=3;}}
     nose.set(0,1,0).applyQuaternion(v.q);
   }
   if(!apOn&&!v.landed){
@@ -1317,8 +1338,9 @@ function updatePlane(dt){
   if(AP.on&&v.landed)apOff('🤖 Gelandet auf '+v.pl.name+'! <b>F</b> aussteigen');
   if(AP.on){
     v.thrust=false;v.vtol=true;
-    const f=apStep(v,dt,VTOL_ACC);v.lift=f;
-    if(v.fuel>0)v.fuel=Math.max(0,v.fuel-dt*f*VTOL_ACC/P_THRUST);
+    const nw=apWarp(v);let f=0;
+    for(let i=0;i<nw;i++)f=apStep(v,dt,VTOL_ACC);v.lift=f;
+    if(v.fuel>0)v.fuel=Math.max(0,v.fuel-dt*nw*f*VTOL_ACC/P_THRUST);
     else if(!AP.reserve){AP.reserve=true;hint('🤖 Tank leer – der Autopilot nimmt den Reservetank');hintTimer=3;}
     planeTouch(pl);return;
   }
@@ -1512,7 +1534,17 @@ function rescue(){
 // ---------- Kamera ----------
 const camPos=new V(), lastTarget=new V(), lookV=new V();
 let hasLast=false;
+const orbUp=new V(), orbOff=new V(), orbRight=new V(), orbLook=new V();
 function placeCam(dt,wantPos,target,lookAt,up,rate){
+  if(orbYaw||orbPitch){
+    orbUp.copy(up).normalize();
+    orbOff.copy(wantPos).sub(target).applyAxisAngle(orbUp,orbYaw);
+    orbRight.crossVectors(orbOff,orbUp);
+    if(orbRight.lengthSq()>1e-6)orbOff.applyAxisAngle(orbRight.normalize(),orbPitch);
+    wantPos.copy(target).add(orbOff);
+    // beim Drehen auf das Fahrzeug oder die Figur schauen, nicht weit nach vorn
+    lookAt=orbLook.copy(lookAt).lerp(target,Math.min(1,(Math.abs(orbYaw)+Math.abs(orbPitch))/.5));
+  }
   // erst mit dem Ziel mitbewegen, dann weich nachführen: so hängt die Kamera auch bei hohem Tempo nicht hinterher
   const pl=nearest(wantPos),wd=tmp.copy(wantPos).sub(pl.c),wl=wd.length();wd.divideScalar(wl);
   const minR=solidR(pl,wd)+1.2;
@@ -1658,7 +1690,9 @@ function frame(now){
   if(mode==='walk'&&firstPerson){
     cam.position.copy(heroPos).addScaledVector(P.p,2.0+bob).addScaledVector(P.f,.35);
     cam.up.copy(P.p);
-    cam.lookAt(look.copy(cam.position).addScaledVector(P.f,10).addScaledVector(P.p,-.8));
+    look.copy(P.f).multiplyScalar(10).addScaledVector(P.p,-.8).applyAxisAngle(P.p,orbYaw);
+    look.applyAxisAngle(orbRight.crossVectors(look,P.p).normalize(),orbPitch);
+    cam.lookAt(look.add(cam.position));
     camPos.copy(cam.position);lastTarget.copy(heroPos);
   }else if(mode==='walk'&&secondPerson){
     want.copy(heroPos).addScaledVector(P.p,camDist*.3).addScaledVector(P.f,camDist*.9);
@@ -1708,6 +1742,11 @@ function frame(now){
     placeCam(dt,want,lastTarget,boomAt,tmp3.copy(boomAt).sub(fpl.c).normalize(),2);
   }
   snapCam=false;
+  orbIdle+=dt;
+  if(orbIdle>2.5&&!dragging&&(orbYaw||orbPitch)){
+    const k=Math.exp(-dt*1.8);orbYaw*=k;orbPitch*=k;
+    if(Math.abs(orbYaw)+Math.abs(orbPitch)<.002)orbYaw=orbPitch=0;
+  }
   sky.position.copy(cam.position);
 
   // Flug-Anzeige
@@ -1727,7 +1766,7 @@ function frame(now){
     flightEl.innerHTML=`<span>Tempo <b>${sp.toFixed(0)}</b></span><span>Höhe <b>${fmtDist(alt)}</b></span>`+
       `<span class="fuel${fu<.2?' low':''}">${veh===RK?'Stufe '+RK.stage:'Tank'} <i><u style="width:${(fu*100).toFixed(1)}%"></u></i></span>`+
       (veh===PL&&PL.vtol&&!AP.on?'<em class="vt">VTOL</em>':'')+`<span class="pn">${pl.name}</span>`+
-      (AP.on?`<em class="ap">🤖 Autopilot → ${AP.pl.name}</em>`:!veh.landed?`<span class="aim">🎯 ${aimPl?aimPl.name:'–'} <small>L landen</small></span>`:'')+
+      (AP.on?`<em class="ap">🤖 Autopilot → ${AP.pl.name}${apWarp(veh)>1?' ⏩ '+apWarp(veh)+'×':''}</em>`:!veh.landed?`<span class="aim">🎯 ${aimPl?aimPl.name:'–'} <small>L landen</small></span>`:'')+
       (veh.landed?'<em class="ok">'+(veh===PL&&veh.gs>1?'rollt':'gelandet')+'</em>':danger?'<em class="warn">Zu schnell!</em>':'');
   }
   updateSky();
