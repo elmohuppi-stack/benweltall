@@ -2,7 +2,7 @@
 
 Ein kleines 3D-Weltraumspiel im Browser. Ein kleiner Astronaut läuft über einen Spielzeug-Planeten. Eine Seite liegt in der Sonne, die andere im Dunkeln. Der Stil ist verspielt und warm, wie ein Weltraum aus einem Kinderbuch.
 
-**Stand (7. Dezember 2026):** Prototyp mit einem Planeten, alles in einer HTML-Datei. Online in der Spielesammlung unter <https://games.elmarhepp.de/games/benweltall/>. Geplant sind Raketen, neun weitere Planeten und Reisen zwischen den Planeten, siehe [docs/ROADMAP.md](docs/ROADMAP.md).
+**Stand (7. Dezember 2026):** Heimatplanet (Radius 4 000) mit Startplatz, Kran und Rakete, Landebahn mit flugfähigem SSTO und sechs weitere Planeten im All: Mondkrümel, Glutball, Sandkorn, Eisperle, Lilawelt, Ozeana. Alles in einer HTML-Datei. Online unter <https://games.elmarhepp.de/games/benweltall/>. Wie es weitergeht, steht in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Starten
 
@@ -12,19 +12,44 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 
 ## Steuerung
 
+**Zu Fuß**
+
 | Taste | Wirkung |
 |---|---|
-| W / ↑ | vorwärts laufen |
-| S / ↓ | rückwärts laufen |
-| A / ← und D / → | nach links und rechts drehen |
+| W / S | vorwärts / rückwärts laufen |
+| A / D | nach links / rechts drehen |
 | Shift | rennen |
 | Leertaste | springen |
+| E | am Kran: mit dem Aufzug in die Rakete · an der gelandeten Rakete oder am SSTO: einsteigen |
 | V | Ansicht wechseln: dritte Person ⇄ erste Person |
-| Mausrad | Abstand der Kamera (nur dritte Person) |
-| + / − | Planet eine Stufe größer oder kleiner |
-| 1 – 4 | Planetengröße 1×, 3×, 10×, 20× direkt wählen |
+| 1 – 4, + / − | Größe des Heimatplaneten: 10×, 30×, 100×, 200× |
+| M | Ton an/aus |
+| Mausrad | Abstand der Kamera |
 
-Im Wasser läuft man langsamer. Auf der Nachtseite leuchtet eine Stirnlampe. Oben rechts steht, ob man auf der Tagseite, in der Dämmerung oder auf der Nachtseite ist. Touch-Steuerung gibt es nicht.
+**Rakete**
+
+| Taste | Wirkung |
+|---|---|
+| Shift | Plasma-Schub |
+| W / S | Nase runter / hoch |
+| A / D | nach links / rechts |
+| E | aussteigen (nur gelandet) |
+| N | Notruf: zurück zum Startplatz |
+
+Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Rakete, und man steht kurz darauf wieder neben einer neuen Rakete auf dem Startplatz.
+
+**SSTO (Raumflugzeug)**
+
+| Taste | Wirkung |
+|---|---|
+| Shift | Schub |
+| A / D | am Boden lenken, in der Luft links / rechts |
+| S | ab Tempo 45 hochziehen und abheben |
+| W / S | in der Luft Nase runter / hoch |
+| E | aussteigen (wenn es steht) |
+| N | Notruf: zurück auf die Landebahn |
+
+Landen: flach und langsam sinken (weniger als 8 m/s nach unten). Lava ist tödlich, zu Fuß und beim Landen.
 
 ## Was im Spiel steckt
 
@@ -38,7 +63,7 @@ Im Wasser läuft man langsamer. Auf der Nachtseite leuchtet eine Stirnlampe. Obe
 
 ```
 .
-├── index.html           das ganze Spiel: Seite, HUD, Three.js-Code (rund 390 Zeilen)
+├── index.html           das ganze Spiel: Seite, HUD, Three.js-Code (rund 1 300 Zeilen)
 ├── vendor/              Three.js r128 (three.min.js aus npm three@0.128.0), Schrift Baloo 2
 ├── icons/benweltall.svg Favicon
 ├── scripts/to-games.sh  Kopie in die Spielesammlung ../games

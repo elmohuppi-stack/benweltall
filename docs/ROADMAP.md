@@ -12,7 +12,10 @@ README, [ANALYSE.md](ANALYSE.md), [DEPLOYMENT.md](DEPLOYMENT.md), diese Roadmap.
 
 Seit 7. Dezember 2026 unter <https://games.elmarhepp.de/games/benweltall/>. Siehe [DEPLOYMENT.md](DEPLOYMENT.md): Three.js und Schrift lokal, Rücklinks und Rechtslinks, Favicon, Kachel, Deploy. Am Spiel selbst ändert sich nichts.
 
-## Phase 2 – Rakete auf dem Heimatplaneten
+## Phase 2 – Rakete auf dem Heimatplaneten ✅
+
+Umgesetzt am 7. Dezember 2026, dazu schon Teile aus Phase 3 und 4: Heimatplanet 10× größer mit mitwanderndem Detail-Gebiet, Landebahn mit flugfähigem SSTO, sechs weitere Planeten mit eigener Schwerkraft (stehen still, keine Bahnen), Namen am Himmel. Alles noch in einer Datei; der Umbau auf Vite und TypeScript steht weiter aus.
+
 
 Noch in der einen Datei, um das Spielgefühl schnell zu testen.
 
