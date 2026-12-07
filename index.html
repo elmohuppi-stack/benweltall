@@ -107,11 +107,10 @@ canvas{display:block}
   </div>
   <div id="helpPlane" class="hide">
   <b>Shift</b> Schub<br>
-  <b>Q / E</b> am Boden: lenken<br>
+  <b>A / D</b> nach links / rechts (auch am Boden)<br>
   <b>S</b> ab Tempo 45: hochziehen<br>
   <b>W / S</b> Nase runter / hoch<br>
-  <b>A / D</b> in der Luft: kippen<br>
-  <b>Q / E</b> nach links / rechts fliegen<br>
+  <b>Q / E</b> nach links / rechts rollen<br>
   <b>Leertaste</b> VTOL an (schweben)<br>
   <b>L</b> Landeautomatik (Ziel anvisieren)<br>
   <b>C</b> Kamera wechseln<br>
@@ -229,8 +228,8 @@ const kep=r=>HOME_T*Math.pow(r/100,1.5);
 // spin: Eigendrehung in s (der Mond zeigt dem Heimatplaneten immer dieselbe Seite)
 const ORB=[{r:100,a:0,spin:1200},{r:22,a:2.2,moon:true,T:420,spin:420},{r:35,a:2.4,spin:300},{r:58,a:-1.3,spin:480},{r:210,a:-2.3,spin:900},{r:175,a:3.7,spin:600},{r:140,a:.75,spin:720}];
 ORB.forEach(o=>{if(!o.T)o.T=kep(o.r);});
-// Bahnen wachsen langsamer als die Planeten (5× größere Planeten → 2,5× weitere Bahnen), die Sonne wächst mit den Planeten
-const SUN_R=7000, sunPos=new V(), homeH=new V(), orbScale=()=>Math.pow(HOME.R/4000,.57), sunScale=()=>HOME.R/4000;
+// Bahnen und Sonne wachsen genau wie die Planeten: 5× größere Planeten → 5× weitere Bahnen
+const SUN_R=7000, sunPos=new V(), homeH=new V(), orbScale=()=>HOME.R/4000, sunScale=orbScale;
 let orbT=0;
 function orbAt(o,t,out){const a=o.a+2*Math.PI*t/o.T,r=o.r*1000*orbScale();return out.copy(OE1).multiplyScalar(Math.cos(a)*r).addScaledVector(OE2,Math.sin(a)*r);}
 // Planeten auf ihre Bahn setzen; pl.dc = wie weit sich jeder Planet seit dem letzten Mal bewegt hat
@@ -1070,14 +1069,15 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 // ---------- Anzeigen ----------
 const zone=document.getElementById('zone'), zoneTxt=zone.querySelector('span');
 const hintEl=document.getElementById('hint'), flightEl=document.getElementById('flight'), reticle=document.getElementById('reticle');
-const lbl={w:document.querySelector('#kW span'),a:document.querySelector('#kA span'),s:document.querySelector('#kS span'),d:document.querySelector('#kD span'),run:document.querySelector('#kShift span')};
+const lbl={q:document.querySelector('#kQ span'),e:document.querySelector('#kE span'),w:document.querySelector('#kW span'),a:document.querySelector('#kA span'),s:document.querySelector('#kS span'),d:document.querySelector('#kD span'),run:document.querySelector('#kShift span')};
 let hintNow='',uiMode='',hintTimer=0;
 function hint(t){if(t!==hintNow){hintNow=t;hintEl.innerHTML=t;hintEl.classList.toggle('hide',!t);}}
 function setUiMode(m){
   if(m===uiMode)return; uiMode=m;
   const fly=m!=='walk', vt=m==='vtol';
   lbl.w.textContent=fly&&!vt?'runter':'vor';lbl.s.textContent=fly&&!vt?'hoch':'zurück';
-  lbl.a.textContent='links';lbl.d.textContent='rechts';lbl.run.textContent=vt?'hoch':fly?(m==='plane'?'Schub':'Plasma'):'rennen';
+  lbl.a.textContent='links';lbl.d.textContent='rechts';
+  lbl.q.textContent=vt?'drehen':'rollen';lbl.e.textContent=vt?'drehen':'rollen';lbl.run.textContent=vt?'hoch':fly?(m==='plane'?'Schub':'Plasma'):'rennen';
   document.getElementById('helpWalk').classList.toggle('hide',fly);
   document.getElementById('helpFly').classList.toggle('hide',m!=='rocket');
   document.getElementById('helpPlane').classList.toggle('hide',m!=='plane');
@@ -1273,7 +1273,7 @@ function pickSite(pl,from){
   return best;
 }
 // Zeitraffer auf langen Strecken: mehrere Schritte pro Bild, kurz vor der Landung wieder normal
-function apWarp(v){return AP.on?Math.round(clamp(v.pos.distanceTo(AP.L)/6000,1,8)):1;}
+function apWarp(v){return AP.on?Math.round(clamp(v.pos.distanceTo(AP.L)/5000,1,25)):1;}
 function apOff(msg){AP.on=false;AP.reserve=false;if(msg){hint(msg);hintTimer=3;}}
 function toggleAP(){
   if(AP.on){apOff('Autopilot aus');return;}
@@ -1289,7 +1289,7 @@ function toggleAP(){
 function apStep(v,dt,maxA){
   const T=AP.pl,toL=apA.copy(AP.L).sub(v.pos),dist=toL.length();
   const aB=Math.max(1.5,(maxA-T.g)*.5);
-  let sp=Math.min(500,.75*Math.sqrt(2*aB*dist));
+  let sp=Math.min(1000,.75*Math.sqrt(2*aB*dist));
   if(dist<40)sp=Math.min(sp,1.2+dist*.12);
   // von oben anfliegen: Zielpunkt liegt erst hoch über dem Landeplatz und sinkt mit der Entfernung
   apV.copy(AP.L).addScaledVector(AP.d,Math.min(dist*.5,2500)).sub(v.pos).normalize().multiplyScalar(sp);
@@ -1460,12 +1460,11 @@ function updatePlane(dt){
   }
   if(v.vtol){updateVtol(dt,pl,up);return;}
   // in der Luft
-  const pitch=(keys.w?1:0)-(keys.s?1:0), roll=(keys.a?1:0)-(keys.d?1:0);
+  // W/S Nase runter/hoch, A/D nach links/rechts fliegen (Seitenruder), Q/E nach links/rechts rollen
+  const pitch=(keys.w?1:0)-(keys.s?1:0), yaw=(keys.a?1:0)-(keys.d?1:0), roll=(keys.q?1:0)-(keys.e?1:0);
   if(pitch) v.q.multiply(qTmp.setFromAxisAngle(AX,pitch*1.1*dt));
-  if(roll){v.q.multiply(qTmp.setFromAxisAngle(AZ,-roll*1.8*dt));v.q.multiply(qTmp.setFromAxisAngle(AY,roll*.3*dt));}
-  // Q / E: Seitenruder, nach links / rechts fliegen
-  const yaw=(keys.q?1:0)-(keys.e?1:0);
   if(yaw) v.q.multiply(qTmp.setFromAxisAngle(AY,yaw*.9*dt));
+  if(roll) v.q.multiply(qTmp.setFromAxisAngle(AZ,-roll*1.8*dt));
   v.q.normalize();
   vx.set(1,0,0).applyQuaternion(v.q);vy.set(0,1,0).applyQuaternion(v.q);vz.set(0,0,1).applyQuaternion(v.q);
   gravity(v.pos,acc);

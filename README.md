@@ -45,7 +45,7 @@ Die Rakete hat zwei Stufen wie in KSP. Stufe 1 hat viel Schub (26) und Treibstof
 
 Kamera im Flug (Taste C): **Folgen** hängt hinter dem Triebwerk und schaut in Richtung der Nase. **Ziel** schaut über die Rakete hinweg auf den Zielplaneten, bei der Landung von oben auf den Landeplatz. **Seite** ist die Ansicht schräg von der Seite, wie am Boden. **Auto** (Standard) nimmt „Folgen“ und mit Autopilot „Ziel“, denn beim Bremsen zeigt die Nase vom Planeten weg.
 
-**Ziel anvisieren und Landeautomatik** (Rakete und SSTO): Ein grüner Kreis zeigt, wohin die Nase zeigt. Der Planet darin wird mit 🎯 als Ziel markiert. **L** schaltet den Autopiloten ein. Er fliegt zum Ziel oder, ohne Ziel, zum nächsten Planeten, sucht einen Landeplatz ohne Wasser und Lava, bremst rechtzeitig und setzt senkrecht auf. Die Rakete trennt dabei Stufe 1 selbst ab, das SSTO fliegt mit den VTOL-Düsen. Reicht der Treibstoff nicht, nimmt der Autopilot einen Reservetank. Auf langen Strecken läuft der Autopilot im Zeitraffer (bis 8×, Anzeige ⏩); ein Flug zu einem anderen Planeten dauert je nach Lage etwa zwei bis vier Minuten.
+**Ziel anvisieren und Landeautomatik** (Rakete und SSTO): Ein grüner Kreis zeigt, wohin die Nase zeigt. Der Planet darin wird mit 🎯 als Ziel markiert. **L** schaltet den Autopiloten ein. Er fliegt zum Ziel oder, ohne Ziel, zum nächsten Planeten, sucht einen Landeplatz ohne Wasser und Lava, bremst rechtzeitig und setzt senkrecht auf. Die Rakete trennt dabei Stufe 1 selbst ab, das SSTO fliegt mit den VTOL-Düsen. Reicht der Treibstoff nicht, nimmt der Autopilot einen Reservetank. Auf langen Strecken läuft der Autopilot im Zeitraffer (bis 25×, Anzeige ⏩); ein Flug zu einem anderen Planeten dauert je nach Lage etwa zwei bis vier Minuten.
 
 Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Rakete, und man steht kurz darauf wieder neben einer neuen Rakete auf dem Startplatz.
 
@@ -54,8 +54,8 @@ Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Raket
 | Taste | Wirkung |
 |---|---|
 | Shift | Schub |
-| Q / E | nach links / rechts fliegen (am Boden: lenken) |
-| A / D | am Boden lenken, in der Luft kippen |
+| A / D | nach links / rechts fliegen (am Boden: lenken) |
+| Q / E | nach links / rechts rollen |
 | S | ab Tempo 45 hochziehen und abheben |
 | W / S | in der Luft Nase runter / hoch |
 | Leertaste | VTOL an/aus |
@@ -81,7 +81,7 @@ Landen: flach und langsam sinken (weniger als 8 m/s nach unten). Lava ist tödli
 
 ## Sonnensystem
 
-Die Sonne steht in der Mitte. Glutball (87 km), Sandkorn (145 km), Mein Planet (250 km), Ozeana (350 km), Lilawelt (440 km) und Eisperle (525 km) kreisen um sie; Mondkrümel kreist in 55 km Abstand um den Heimatplaneten. Alle Planeten haben 20 km Radius. Werden sie mit 1 – 5 kleiner oder größer, wachsen die Bahnen langsamer mit (5× größere Planeten → 2,5× weitere Bahnen), die Sonne wächst wie die Planeten. Die Bahnen sind im All als feine Linien zu sehen. Alle Planeten drehen sich außerdem um sich selbst: der Heimatplanet in 20 Minuten, Glutball in 5, Sandkorn in 8, Lilawelt in 10, Ozeana in 12, Eisperle in 15 Minuten. Mondkrümel dreht sich genau so schnell, wie er um den Heimatplaneten kreist, und zeigt ihm deshalb immer dieselbe Seite. Ein Tag auf dem Heimatplanet (Drehung plus Umlauf von 40 Minuten) dauert 40 Minuten: Der Startplatz liegt mal in der Sonne, mal in der Nacht.
+Die Sonne steht in der Mitte. Glutball (175 km), Sandkorn (290 km), Mein Planet (500 km), Ozeana (700 km), Lilawelt (875 km) und Eisperle (1 050 km) kreisen um sie; Mondkrümel kreist in 110 km Abstand um den Heimatplaneten. Alle Planeten haben 20 km Radius. Abstände und Sonne wachsen genau wie die Planeten: Mit 1 – 5 kleiner oder größer gemacht, bleibt das Verhältnis gleich. Die Bahnen sind im All als feine Linien zu sehen. Alle Planeten drehen sich außerdem um sich selbst: der Heimatplanet in 20 Minuten, Glutball in 5, Sandkorn in 8, Lilawelt in 10, Ozeana in 12, Eisperle in 15 Minuten. Mondkrümel dreht sich genau so schnell, wie er um den Heimatplaneten kreist, und zeigt ihm deshalb immer dieselbe Seite. Ein Tag auf dem Heimatplanet (Drehung plus Umlauf von 40 Minuten) dauert 40 Minuten: Der Startplatz liegt mal in der Sonne, mal in der Nacht.
 
 Gerechnet wird vom Heimatplaneten aus: Er bleibt im Ursprung und steht still, Sonne, Bahnen und andere Planeten wandern und drehen sich um ihn herum – von unten sieht das aus, als drehe er sich. Was auf einem anderen Planeten steht oder in seiner Nähe fliegt, wird mit ihm mitbewegt und mitgedreht; deshalb kann man auf einem fahrenden Planeten ganz normal landen. Jeder Planet wird von der echten Sonnenposition aus beleuchtet. Wer zu nah an die Sonne fliegt, verglüht.
 
