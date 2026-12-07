@@ -29,6 +29,15 @@ canvas{display:block}
 .k{height:42px;border-radius:10px;background:#f3f5fa;color:#16203a;display:grid;place-items:center;font-weight:700;font-size:18px;box-shadow:0 4px 0 #9aa6c2;transition:transform .08s,background .08s}
 .k.on{transform:translateY(3px);box-shadow:0 1px 0 #9aa6c2;background:#ffd84a}
 .k span{display:block;font-size:10px;font-weight:500;line-height:1;margin-top:-8px}
+.k.wide{grid-column:1 / span 3;font-size:16px}
+#hint{bottom:22px;left:50%;transform:translateX(-50%);font-size:20px;font-weight:700;text-align:center;white-space:nowrap}
+#hint b{display:inline-block;min-width:30px;padding:0 8px;margin-right:6px;border-radius:8px;background:#ffd84a;color:#16203a}
+#flight{top:14px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:center;font-size:17px}
+#flight b{font-size:22px;color:#ffd84a;min-width:36px;display:inline-block;text-align:right;font-variant-numeric:tabular-nums}
+#flight em{font-style:normal;font-weight:700;padding:2px 10px;border-radius:999px}
+#flight em.warn{background:#e8413c;animation:blink .5s steps(2) infinite}
+#flight em.ok{background:#3f9442}
+@keyframes blink{50%{opacity:.35}}
 #help{bottom:14px;right:14px;font-size:14px;line-height:1.55;opacity:.92}
 #help b{color:#ffd84a;display:inline-block;min-width:68px}
 #start,#busy{position:fixed;inset:0;display:grid;place-items:center;text-align:center;z-index:5}
@@ -50,17 +59,35 @@ canvas{display:block}
 <div id="keys" class="panel">
   <div></div><div class="k" id="kW">W<span>vor</span></div><div></div>
   <div class="k" id="kA">A<span>links</span></div><div class="k" id="kS">S<span>zurück</span></div><div class="k" id="kD">D<span>rechts</span></div>
+  <div class="k wide" id="kShift">Shift<span>rennen</span></div>
 </div>
 <div id="help" class="panel">
+  <div id="helpWalk">
+  <b>E</b> Kran / einsteigen<br>
   <b>V</b> Ansicht wechseln<br>
   <b>+ / −</b> Planetengröße<br>
   <b>1 – 4</b> Größe 1×, 3×, 10×, 20×<br>
   <b>Leertaste</b> springen<br>
   <b>Shift</b> rennen<br>
+  <b>M</b> Ton an/aus<br>
   <b>Mausrad</b> Kamera-Abstand
+  </div>
+  <div id="helpFly" class="hide">
+  <b>Shift</b> Plasma-Schub<br>
+  <b>W</b> Nase runter<br>
+  <b>S</b> Nase hoch<br>
+  <b>A / D</b> links / rechts<br>
+  <b>E</b> aussteigen (gelandet)<br>
+  <b>N</b> Notruf: zurück zum Startplatz<br>
+  <b>M</b> Ton an/aus<br>
+  <b>Mausrad</b> Kamera-Abstand<br>
+  <span style="opacity:.8">Sanft landen: Tempo unter 12!</span>
+  </div>
 </div>
+<div id="flight" class="panel hide"></div>
+<div id="hint" class="panel hide"></div>
 <div id="busy" class="hide">Planet wird gebaut …</div>
-<div id="start"><div><h1>Mein Planet</h1><p>Lauf einmal um die Welt – von der Sonne bis in die Nacht.</p><span class="btn">Klicken zum Starten</span>
+<div id="start"><div><h1>Mein Planet</h1><p>Lauf zum Kran, steig in deine Rakete und flieg los!</p><span class="btn">Klicken zum Starten</span>
   <br><a class="back" href="../../index.html">← Alle Spiele</a>
   <div class="links"><a href="https://elmarhepp.de/impressum">Impressum</a> · <a href="../../datenschutz.html">Datenschutz</a></div></div></div>
 
@@ -252,15 +279,243 @@ const hero=makeHero();
 // Stirnlampe für die Nachtseite (eigenes Licht, damit sie auch in der Ich-Ansicht leuchtet)
 const lamp=new THREE.PointLight(0xcfe3ff,1.2,18,2); scene.add(lamp);
 
+// ---------- Partikel (Plasma, Feuer, Rauch) ----------
+// Eigener Shader, weil jedes Teilchen eigene Farbe, Größe und Deckkraft hat.
+// Die logdepthbuf-Bausteine sind nötig, weil der Renderer einen logarithmischen Tiefenpuffer nutzt.
+const ptScale={value:1};
+const ptVS=`attribute float size;
+attribute float alpha;
+attribute vec3 pcolor;
+uniform float uScale;
+varying vec3 vC;
+varying float vA;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main(){
+  vC=pcolor; vA=alpha;
+  vec4 mv=modelViewMatrix*vec4(position,1.0);
+  gl_PointSize=size*uScale/max(0.1,-mv.z);
+  gl_Position=projectionMatrix*mv;
+#include <logdepthbuf_vertex>
+}`;
+const ptFS=`varying vec3 vC;
+varying float vA;
+#include <common>
+#include <logdepthbuf_pars_fragment>
+void main(){
+#include <logdepthbuf_fragment>
+  float r=length(gl_PointCoord-0.5);
+  if(r>0.5) discard;
+  gl_FragColor=vec4(vC,vA*smoothstep(0.5,0.05,r));
+}`;
+function updatePtScale(){ptScale.value=renderer.domElement.height/(2*Math.tan(THREE.MathUtils.degToRad(cam.fov/2)));}
+updatePtScale();
+
+function makeParticles(n,blending){
+  const g=new THREE.BufferGeometry();
+  const pos=new Float32Array(n*3),col=new Float32Array(n*3),al=new Float32Array(n),sz=new Float32Array(n);
+  const aPos=new THREE.BufferAttribute(pos,3),aCol=new THREE.BufferAttribute(col,3),aAl=new THREE.BufferAttribute(al,1),aSz=new THREE.BufferAttribute(sz,1);
+  [aPos,aCol,aAl,aSz].forEach(a=>a.setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('position',aPos);g.setAttribute('pcolor',aCol);g.setAttribute('alpha',aAl);g.setAttribute('size',aSz);
+  const mat=new THREE.ShaderMaterial({uniforms:{uScale:ptScale},vertexShader:ptVS,fragmentShader:ptFS,transparent:true,depthWrite:false,blending});
+  const pts=new THREE.Points(g,mat); pts.frustumCulled=false; scene.add(pts);
+  const vel=new Float32Array(n*3),life=new Float32Array(n),max=new Float32Array(n),prm=new Float32Array(n*11);
+  let next=0, alive=0;
+  return {
+    spawn(p,v,lf,c0,c1,s0,s1,a0,drag,buoy){
+      const i=next; next=(next+1)%n;
+      pos[i*3]=p.x;pos[i*3+1]=p.y;pos[i*3+2]=p.z;
+      vel[i*3]=v.x;vel[i*3+1]=v.y;vel[i*3+2]=v.z;
+      life[i]=max[i]=lf;
+      prm.set([c0[0],c0[1],c0[2],c1[0],c1[1],c1[2],s0,s1,a0,drag,buoy],i*11);
+      alive=n;
+    },
+    update(dt){
+      if(!alive) return;
+      let any=0;
+      for(let i=0;i<n;i++){
+        if(life[i]<=0){al[i]=0;continue;}
+        any=1;
+        life[i]-=dt;
+        const t=1-Math.max(0,life[i])/max[i], o=i*11, j=i*3;
+        const k=Math.exp(-prm[o+9]*dt);
+        vel[j]*=k;vel[j+1]*=k;vel[j+2]*=k;
+        if(prm[o+10]){const x=pos[j],y=pos[j+1],z=pos[j+2],l=Math.hypot(x,y,z)||1,b=prm[o+10]*dt/l;vel[j]+=x*b;vel[j+1]+=y*b;vel[j+2]+=z*b;}
+        pos[j]+=vel[j]*dt;pos[j+1]+=vel[j+1]*dt;pos[j+2]+=vel[j+2]*dt;
+        col[j]=lerp(prm[o],prm[o+3],t);col[j+1]=lerp(prm[o+1],prm[o+4],t);col[j+2]=lerp(prm[o+2],prm[o+5],t);
+        sz[i]=lerp(prm[o+6],prm[o+7],t);
+        al[i]=life[i]>0?prm[o+8]*(1-t):0;
+      }
+      if(!any) alive=0;
+      aPos.needsUpdate=aCol.needsUpdate=aAl.needsUpdate=aSz.needsUpdate=true;
+    },
+    clear(){life.fill(0);al.fill(0);aAl.needsUpdate=true;}
+  };
+}
+const plasma=makeParticles(1600,THREE.AdditiveBlending);
+const fire=makeParticles(700,THREE.AdditiveBlending);
+const smoke=makeParticles(900,THREE.NormalBlending);
+
+// ---------- Startplatz, Kran und Rakete ----------
+const PAD_R=8.5, TOWER_X=-5.6, TOWER_H=9.6, DOOR_Y=6.1, ROCKET_H=9.3;
+const GRAV=8.5, THRUST=22, CRASH=12, TURN=1.3;
+const padGroup=new THREE.Group(); scene.add(padGroup);
+const padDir=new V(1,0,0), padX=new V(), padY=new V(), padZ=new V();
+let padH=0;
+// leichtes Eigenleuchten, damit Rakete und Kran auch auf der Schattenseite gut zu sehen sind
+const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6,emissive:new THREE.Color(c).multiplyScalar(.22)},o||{}));
+const M={white:mat(0xf3f5fa,{roughness:.45}),red:mat(0xe8413c,{roughness:.5}),grey:mat(0x8a94a8,{roughness:.4,metalness:.4}),
+  dark:mat(0x2a2f3a,{roughness:.5,metalness:.5}),steel:mat(0xffc23a,{roughness:.55}),concrete:mat(0x9ba1ab,{roughness:.9}),
+  stripe:mat(0xffd84a,{roughness:.7}),glass:mat(0x7fd0ff,{emissive:0x2a7ad8,emissiveIntensity:.9,roughness:.15}),
+  beacon:new THREE.MeshBasicMaterial({color:0xff3030})};
+function box(w,h,d,m,x,y,z,parent){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
+
+// Startplatz: Betonscheibe mit Sockel bis tief in den Boden
+{
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(PAD_R,PAD_R+.6,16,48),M.concrete);
+  base.position.y=-8;base.receiveShadow=true;padGroup.add(base);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(2.7,3.2,48),M.stripe);
+  ring.rotation.x=-Math.PI/2;ring.position.y=.02;ring.receiveShadow=true;padGroup.add(ring);
+}
+// Kran: Gitterturm mit Aufzug und Brücke zur Tür der Rakete
+const cabin=new THREE.Group();
+let beacon;
+{
+  const T=new THREE.Group();T.position.x=TOWER_X;padGroup.add(T);
+  const s=.8;
+  for(const x of [-s,s])for(const z of [-s,s])box(.22,TOWER_H,.22,M.steel,x,TOWER_H/2,z,T);
+  for(let y=.75;y<TOWER_H;y+=1.5){
+    box(2*s,.14,.14,M.steel,0,y,-s,T);box(2*s,.14,.14,M.steel,0,y,s,T);
+    box(.14,.14,2*s,M.steel,-s,y,0,T);
+    if(y+1.5<TOWER_H){
+      const len=Math.hypot(2*s,1.5),a=Math.atan2(1.5,2*s);
+      const d1=box(len,.1,.1,M.steel,0,y+.75,-s,T);d1.rotation.z=a;
+      const d2=box(len,.1,.1,M.steel,0,y+.75,s,T);d2.rotation.z=-a;
+      const d3=box(.1,.1,len,M.steel,-s,y+.75,0,T);d3.rotation.x=a;
+    }
+  }
+  box(2.2,.3,2.2,M.red,0,TOWER_H+.15,0,T);
+  beacon=new THREE.Mesh(new THREE.SphereGeometry(.28,12,8),M.beacon);beacon.position.y=TOWER_H+.55;T.add(beacon);
+  // Brücke vom Turm zur Tür
+  const L=(-1.15)-(TOWER_X+s), mid=(TOWER_X+s+(-1.15))/2-TOWER_X;
+  box(L,.16,1.2,M.dark,mid,DOOR_Y-.08,0,T);
+  for(const z of [-.58,.58]){box(L,.08,.08,M.steel,mid,DOOR_Y+.9,z,T);for(let i=0;i<=3;i++)box(.08,.9,.08,M.steel,s+i*L/3,DOOR_Y+.45,z,T);}
+  // Aufzug-Kabine: Boden mit Geländer, zur Rakete hin offen
+  box(1.4,.12,1.4,M.dark,0,-.06,0,cabin);
+  box(.08,.9,1.4,M.steel,-.68,.45,0,cabin);box(1.4,.9,.08,M.steel,0,.45,-.68,cabin);box(1.4,.9,.08,M.steel,0,.45,.68,cabin);
+  T.add(cabin);
+}
+
+function makeRocket(){
+  const g=new THREE.Group();
+  const add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;};
+  add(new THREE.CylinderGeometry(1.1,1.15,5.6,32),M.white,0,4.2,0);
+  add(new THREE.CylinderGeometry(1.14,1.17,.45,32),M.red,0,2.0,0);
+  add(new THREE.CylinderGeometry(1.12,1.12,.3,32),M.red,0,6.75,0);
+  add(new THREE.ConeGeometry(1.1,2.3,32),M.red,0,8.15,0);
+  add(new THREE.SphereGeometry(.16,12,8),M.grey,0,9.3,0);
+  // Fenster (zur Kamera hin) und Tür (zum Kran hin)
+  const rim=add(new THREE.TorusGeometry(.45,.1,10,28),M.grey,0,5.3,-1.08);
+  const glass=add(new THREE.CircleGeometry(.45,28),M.glass,0,5.3,-1.1);glass.rotation.y=Math.PI;
+  add(new THREE.BoxGeometry(.1,1.5,.95),M.grey,-1.1,DOOR_Y+.75,0);
+  add(new THREE.SphereGeometry(.07,8,6),M.dark,-1.17,DOOR_Y+.75,.3);
+  // Triebwerk
+  add(new THREE.CylinderGeometry(.8,1.0,.9,24),M.grey,0,.95,0);
+  add(new THREE.CylinderGeometry(.5,.82,.55,24,1,true),M.dark,0,.3,0);
+  // Flossen, sie sind zugleich die Standbeine
+  const sh=new THREE.Shape();
+  sh.moveTo(.95,3.6);sh.lineTo(2.35,.7);sh.lineTo(2.35,0);sh.lineTo(1.85,0);sh.lineTo(.95,1.2);sh.lineTo(.95,3.6);
+  const fg=new THREE.ExtrudeGeometry(sh,{depth:.16,bevelEnabled:false});fg.translate(0,0,-.08);
+  for(let i=0;i<4;i++){const f=new THREE.Mesh(fg,M.red);f.rotation.y=Math.PI/4+i*Math.PI/2;f.castShadow=true;g.add(f);}
+  // Plasma-Flamme: zwei leuchtende Kegel und ein Licht
+  const flame=new THREE.Group();flame.position.y=.05;g.add(flame);
+  const fo=new THREE.Mesh(new THREE.ConeGeometry(.62,3.4,20,1,true),new THREE.MeshBasicMaterial({color:0x6a7dff,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  fo.rotation.x=Math.PI;fo.position.y=-1.7;flame.add(fo);
+  const fi=new THREE.Mesh(new THREE.ConeGeometry(.32,2.0,16,1,true),new THREE.MeshBasicMaterial({color:0xe8f4ff,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  fi.rotation.x=Math.PI;fi.position.y=-1.0;flame.add(fi);
+  const light=new THREE.PointLight(0x8fa8ff,0,40,2);light.position.y=-1.5;g.add(light);
+  flame.visible=false;
+  scene.add(g);
+  return {g,flame,light};
+}
+const rocket=makeRocket();
+const RK={pos:new V(),vel:new V(),q:new THREE.Quaternion(),landed:true,onPad:true,alive:true,thrust:false};
+const AX=new V(1,0,0),AY=new V(0,1,0),AZ=new V(0,0,1);
+
 // ---------- Spielzustand ----------
 const P={p:new V(),f:new V(),h:0,jump:0,vy:0,phase:0,blink:3};
-let firstPerson=false, camDist=9, building=false;
+let firstPerson=false, camDist=9, rocketDist=22, building=false;
+let mode='walk';                       // walk | board | rocket | dead
 const info=document.getElementById('info'), busy=document.getElementById('busy');
-function updateInfo(){info.textContent='Planet '+SIZES[sizeIdx]+'× · '+(firstPerson?'First Person':'Third Person');}
+function updateInfo(){
+  const what=mode==='rocket'?'Rakete':mode==='dead'?'Bumm!':firstPerson?'First Person':'Third Person';
+  info.textContent='Planet '+SIZES[sizeIdx]+'× · '+what;
+}
+
+// Bodenhöhe für die Figur und für die Rakete; auf dem Startplatz zählt der Beton
+const onPad=d=>d.distanceTo(padDir)*R<PAD_R;
+function heroGround(d){let h=Math.max(heightAt(d),-1.1);if(onPad(d))h=Math.max(h,padH);return h;}
+function solidR(d){let h=Math.max(heightAt(d),0);if(onPad(d))h=Math.max(h,padH);return R+h;}
+
+// Startplatz suchen: möglichst flach, an Land, nicht weit vor der Figur
+function choosePad(){
+  const dir=new V(),ax=new V(),d=new V(),t1=new V(),t2=new V(),q=new V();
+  let best=null,bestS=1e9;
+  for(const s of [18,24,30])for(let k=0;k<12;k++){
+    dir.copy(P.f).applyAxisAngle(P.p,k*Math.PI/6);
+    ax.crossVectors(P.p,dir).normalize();
+    d.copy(P.p).applyAxisAngle(ax,s/R);
+    const h0=heightAt(d)/HS; if(h0<.5||h0>4.5) continue;
+    t1.copy(Math.abs(d.y)<.9?UP:AX).cross(d).normalize(); t2.crossVectors(d,t1);
+    let mn=1e9,mx=-1e9;
+    for(let j=0;j<8;j++){const a=j*Math.PI/4;q.copy(d).addScaledVector(t1,Math.cos(a)*7/R).addScaledVector(t2,Math.sin(a)*7/R).normalize();const h=heightAt(q);mn=Math.min(mn,h);mx=Math.max(mx,h);}
+    const score=(mx-mn)/HS+Math.min(k,12-k)*.15+s*.02+(mn<0?5:0);
+    if(score<bestS){bestS=score;best=d.clone();}
+  }
+  if(!best){ax.crossVectors(P.p,P.f).normalize();best=P.p.clone().applyAxisAngle(ax,18/R);}
+  padDir.copy(best);
+  // Höhe: höchster Punkt unter der Scheibe, damit nichts durch den Beton ragt
+  t1.copy(Math.abs(padDir.y)<.9?UP:AX).cross(padDir).normalize(); t2.crossVectors(padDir,t1);
+  padH=Math.max(0,heightAt(padDir));
+  for(const r of [2.5,5,7.5,PAD_R+.5])for(let j=0;j<12;j++){const a=j*Math.PI/6;q.copy(padDir).addScaledVector(t1,Math.cos(a)*r/R).addScaledVector(t2,Math.sin(a)*r/R).normalize();padH=Math.max(padH,heightAt(q));}
+  padH+=.12;
+  // Ausrichtung: Z zeigt von der Figur weg, der Kran steht dann rechts im Bild
+  padY.copy(padDir);
+  padZ.copy(padDir).sub(P.p);padZ.sub(t1.copy(padY).multiplyScalar(padZ.dot(padY)));
+  if(padZ.lengthSq()<1e-10)padZ.copy(P.f);
+  padZ.normalize();padX.crossVectors(padY,padZ);
+  padGroup.position.copy(padDir).multiplyScalar(R+padH);
+  padGroup.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(padX,padY,padZ));
+  padGroup.updateMatrixWorld(true);
+  // Bäume und Steine auf dem Startplatz verschwinden lassen
+  const c=padGroup.position, m=new THREE.Matrix4(), zero=new THREE.Matrix4().makeScale(0,0,0), p=new V();
+  planet.children.forEach(o=>{if(!o.isInstancedMesh)return;
+    for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);p.setFromMatrixPosition(m);if(p.distanceTo(c)<PAD_R+10)o.setMatrixAt(i,zero);}
+    o.instanceMatrix.needsUpdate=true;});
+}
+const padLocal=(x,y,z)=>padGroup.localToWorld(new V(x,y,z));
+
+function resetRocket(){
+  RK.pos.copy(padDir).multiplyScalar(R+padH);
+  RK.q.copy(padGroup.quaternion);
+  RK.vel.set(0,0,0);RK.landed=true;RK.onPad=true;RK.alive=true;RK.thrust=false;
+  rocket.g.visible=true;
+}
+
+// Figur an einen Ort (Weltpunkt) stellen, Blick in Richtung look
+function placeHero(world,look){
+  P.p.copy(world).normalize();
+  P.f.copy(look).sub(world);P.f.sub(tmp.copy(P.p).multiplyScalar(P.f.dot(P.p)));
+  if(P.f.lengthSq()<1e-8)P.f.copy(Math.abs(P.p.y)<.9?UP:AX).cross(P.p);
+  P.f.normalize();
+  P.h=heroGround(P.p);P.jump=0;P.vy=0;
+  heroPos.copy(P.p).multiplyScalar(R+P.h);hero.g.position.copy(heroPos);
+  hero.g.visible=!firstPerson;snapCam=true;
+}
 
 function setSize(i,initial){
   i=Math.max(0,Math.min(SIZES.length-1,i));
-  if((i===sizeIdx&&!initial)||building) return;
+  if((i===sizeIdx&&!initial)||building||mode!=='walk') return;
   sizeIdx=i; building=true; busy.classList.remove('hide');
   setTimeout(()=>{
     buildPlanet(SIZES[sizeIdx]);
@@ -269,19 +524,47 @@ function setSize(i,initial){
       if(P.p.lengthSq()===0)P.p.copy(SUN);
       P.f.copy(Math.abs(P.p.y)<.9?UP:new V(1,0,0)).cross(P.p).normalize();
     }
-    P.h=Math.max(heightAt(P.p),-1.1); P.jump=0; P.vy=0; snapCam=true;
+    choosePad(); resetRocket();
+    P.h=heroGround(P.p); P.jump=0; P.vy=0; snapCam=true;
     updateInfo(); busy.classList.add('hide'); building=false;
   },30);
+}
+
+// ---------- Ton (Web Audio, ohne Dateien) ----------
+let AC=null,noiseBuf=null,master=null,thrustGain=null,thrustFilter=null,muted=false;
+function initAudio(){
+  if(AC) return;
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    master=AC.createGain();master.gain.value=.55;master.connect(AC.destination);
+    noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);
+    const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    const src=AC.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+    thrustFilter=AC.createBiquadFilter();thrustFilter.type='lowpass';thrustFilter.frequency.value=700;
+    thrustGain=AC.createGain();thrustGain.gain.value=0;
+    src.connect(thrustFilter).connect(thrustGain).connect(master);src.start();
+  }catch(e){AC=null;}
+}
+function boom(){
+  if(!AC||muted) return;
+  const t=AC.currentTime,s=AC.createBufferSource();s.buffer=noiseBuf;
+  const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.setValueAtTime(2200,t);f.frequency.exponentialRampToValueAtTime(60,t+2);
+  const g=AC.createGain();g.gain.setValueAtTime(1.6,t);g.gain.exponentialRampToValueAtTime(.001,t+2.4);
+  s.connect(f).connect(g).connect(master);s.start(t);s.stop(t+2.5);
 }
 
 // ---------- Tastatur ----------
 const keys={};
 const map={KeyW:'w',ArrowUp:'w',KeyA:'a',ArrowLeft:'a',KeyS:'s',ArrowDown:'s',KeyD:'d',ArrowRight:'d',Space:'jump',ShiftLeft:'run',ShiftRight:'run'};
-const caps={w:'kW',a:'kA',s:'kS',d:'kD'};
+const caps={w:'kW',a:'kA',s:'kS',d:'kD',run:'kShift'};
+let wantE=false;
 function setKey(e,on){const k=map[e.code];if(!k)return;e.preventDefault();keys[k]=on;if(caps[k])document.getElementById(caps[k]).classList.toggle('on',on);}
 addEventListener('keydown',e=>{
   if(!e.repeat){
-    if(e.code==='KeyV'){firstPerson=!firstPerson;hero.g.visible=!firstPerson;snapCam=true;updateInfo();}
+    if(e.code==='KeyV'&&mode==='walk'){firstPerson=!firstPerson;hero.g.visible=!firstPerson;snapCam=true;updateInfo();}
+    if(e.code==='KeyE') wantE=true;
+    if(e.code==='KeyN'&&mode==='rocket') rescue();
+    if(e.code==='KeyM'){muted=!muted;if(master)master.gain.value=muted?0:.55;}
     if(e.key==='+'||e.code==='NumpadAdd') setSize(sizeIdx+1);
     if(e.key==='-'||e.code==='NumpadSubtract') setSize(sizeIdx-1);
     const n=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code); if(n>=0) setSize(n);
@@ -290,42 +573,36 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>setKey(e,false));
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;document.querySelectorAll('.k').forEach(x=>x.classList.remove('on'));});
-addEventListener('wheel',e=>{camDist=Math.min(30,Math.max(5,camDist+e.deltaY*.01));},{passive:true});
+addEventListener('wheel',e=>{
+  if(mode==='rocket'||mode==='dead') rocketDist=Math.min(80,Math.max(10,rocketDist+e.deltaY*.02));
+  else camDist=Math.min(30,Math.max(5,camDist+e.deltaY*.01));
+},{passive:true});
 const start=document.getElementById('start');
-start.addEventListener('click',()=>{start.classList.add('hide');window.focus();});
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+start.addEventListener('click',()=>{start.classList.add('hide');window.focus();initAudio();if(AC&&AC.state==='suspended')AC.resume();});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);updatePtScale();});
 
-// ---------- Spielschleife ----------
+// ---------- Anzeigen ----------
 const zone=document.getElementById('zone'), zoneTxt=zone.querySelector('span');
-const tmp=new V(), axis=new V(), right=new V(), m4=new THREE.Matrix4(), heroPos=new V(), want=new V(), look=new V();
+const hintEl=document.getElementById('hint'), flightEl=document.getElementById('flight');
+const lbl={w:document.querySelector('#kW span'),a:document.querySelector('#kA span'),s:document.querySelector('#kS span'),d:document.querySelector('#kD span'),run:document.querySelector('#kShift span')};
+let hintNow='',uiMode='';
+function hint(t){if(t!==hintNow){hintNow=t;hintEl.innerHTML=t;hintEl.classList.toggle('hide',!t);}}
+function setUiMode(m){
+  if(m===uiMode)return; uiMode=m;
+  const fly=m==='rocket';
+  lbl.w.textContent=fly?'runter':'vor';lbl.s.textContent=fly?'hoch':'zurück';
+  lbl.a.textContent='links';lbl.d.textContent='rechts';lbl.run.textContent=fly?'Plasma':'rennen';
+  document.getElementById('helpWalk').classList.toggle('hide',fly);
+  document.getElementById('helpFly').classList.toggle('hide',!fly);
+  flightEl.classList.toggle('hide',!fly);
+  updateInfo();
+}
+
+// ---------- Figur bewegen und animieren ----------
+const tmp=new V(), tmp2=new V(), axis=new V(), right=new V(), m4=new THREE.Matrix4(), heroPos=new V(), want=new V(), look=new V(), qTmp=new THREE.Quaternion();
 let snapCam=true, last=performance.now(), zoneState='';
-function frame(now){
-  requestAnimationFrame(frame);
-  const dt=Math.min(.05,(now-last)/1000); last=now;
-  if(!planet) return;
-  const inWater=P.h<-.2;
-  const speed=(keys.run?14:7)*(inWater?.55:1);
-  const turn=(keys.a?1:0)-(keys.d?1:0);
-  if(turn) P.f.applyAxisAngle(P.p,turn*2.4*dt);
-  const move=(keys.w?1:0)-(keys.s?1:0);
-  if(move){
-    axis.crossVectors(P.p,P.f).normalize();
-    const ang=move*speed*dt/(R+P.h);
-    P.p.applyAxisAngle(axis,ang); P.f.applyAxisAngle(axis,ang);
-  }
-  P.p.normalize(); P.f.sub(tmp.copy(P.p).multiplyScalar(P.f.dot(P.p))).normalize();
-  const ground=Math.max(heightAt(P.p),-1.1);
-  P.h+=(ground-P.h)*Math.min(1,dt*14);
-  if(keys.jump&&P.jump===0&&P.vy===0) P.vy=9;
-  if(P.vy!==0||P.jump>0){P.vy-=26*dt;P.jump=Math.max(0,P.jump+P.vy*dt);if(P.jump===0)P.vy=0;}
 
-  right.crossVectors(P.p,P.f);
-  m4.makeBasis(right,P.p,P.f);
-  hero.g.quaternion.setFromRotationMatrix(m4);
-  heroPos.copy(P.p).multiplyScalar(R+P.h+P.jump);
-  hero.g.position.copy(heroPos);
-
-  const walking=move!==0&&P.jump===0;
+function animateHero(walking,speed,dt,now){
   P.phase+=dt*(walking?speed*1.4:0);
   const sw=walking?Math.sin(P.phase)*.7:0;
   hero.legs[0].rotation.x+=(sw-hero.legs[0].rotation.x)*.3;
@@ -337,33 +614,324 @@ function frame(now){
   hero.head.rotation.z=walking?Math.sin(P.phase)*.05:0;
   P.blink-=dt; const bl=P.blink<0?.1:1; if(P.blink<-.12)P.blink=2+Math.random()*3;
   hero.eyes.forEach(e=>e.scale.y=bl);
+  return bob;
+}
 
+// Hindernisse zu Fuß: Kranturm und Rakete (Kreise auf der Kugel)
+function pushOut(center,r){
+  tmp.copy(center).normalize();
+  tmp2.copy(P.p).sub(tmp);
+  const d=tmp2.length()*R;
+  if(d<r&&d>1e-6){P.p.copy(tmp).addScaledVector(tmp2.normalize(),r/R).normalize();}
+}
+
+function updateWalk(dt,now){
+  const inWater=P.h<-.2;
+  const speed=(keys.run?14:7)*(inWater?.55:1);
+  const turn=(keys.a?1:0)-(keys.d?1:0);
+  if(turn) P.f.applyAxisAngle(P.p,turn*2.4*dt);
+  const move=(keys.w?1:0)-(keys.s?1:0);
+  if(move){
+    axis.crossVectors(P.p,P.f).normalize();
+    const ang=move*speed*dt/(R+P.h);
+    P.p.applyAxisAngle(axis,ang); P.f.applyAxisAngle(axis,ang);
+  }
+  const towerBase=padLocal(TOWER_X,0,0);
+  pushOut(towerBase,1.3);
+  if(RK.alive) pushOut(RK.pos,2.1);
+  P.p.normalize(); P.f.sub(tmp.copy(P.p).multiplyScalar(P.f.dot(P.p))).normalize();
+  const ground=heroGround(P.p);
+  P.h+=(ground-P.h)*Math.min(1,dt*14);
+  if(keys.jump&&P.jump===0&&P.vy===0) P.vy=9;
+  if(P.vy!==0||P.jump>0){P.vy-=26*dt;P.jump=Math.max(0,P.jump+P.vy*dt);if(P.jump===0)P.vy=0;}
+
+  right.crossVectors(P.p,P.f);
+  m4.makeBasis(right,P.p,P.f);
+  hero.g.quaternion.setFromRotationMatrix(m4);
+  heroPos.copy(P.p).multiplyScalar(R+P.h+P.jump);
+  hero.g.position.copy(heroPos);
+  const bob=animateHero(move!==0&&P.jump===0,speed,dt,now);
+
+  // Einsteigen: am Kran (Rakete auf dem Startplatz) oder direkt an der gelandeten Rakete
+  const nearTower=RK.alive&&RK.onPad&&heroPos.distanceTo(towerBase)<3.4;
+  const nearRocket=RK.alive&&!RK.onPad&&RK.landed&&heroPos.distanceTo(RK.pos)<4.8;
+  if(nearTower) hint('<b>E</b> mit dem Kran zur Rakete');
+  else if(nearRocket) hint('<b>E</b> in die Rakete einsteigen');
+  else hint('');
+  if(wantE&&nearTower){startBoard();}
+  else if(wantE&&nearRocket){enterRocket();}
+  return bob;
+}
+
+// ---------- Mit dem Kran einsteigen ----------
+const board={t:0,from:new V()};
+const yawQ=a=>qTmp.setFromAxisAngle(AY,a);
+function startBoard(){
+  mode='board';board.t=0;
+  board.from.copy(padGroup.worldToLocal(heroPos.clone()));board.from.y=0;
+  firstPerson=false;hero.g.visible=true;hint('');
+}
+function updateBoard(dt,now){
+  board.t+=dt;const T=board.t,L=tmp2;let walking=false,yaw=Math.PI/2,lift=0;
+  if(T<.8){                     // zur Kabine gehen
+    const s=T/.8;L.copy(board.from).lerp(tmp.set(TOWER_X,0,0),s);walking=true;
+    yaw=Math.atan2(TOWER_X-board.from.x,-board.from.z);
+  }else if(T<3.2){              // Aufzug fährt hoch
+    const s=(T-.8)/2.4;lift=DOOR_Y*s*s*(3-2*s);L.set(TOWER_X,lift,0);
+  }else if(T<4.5){              // über die Brücke zur Tür
+    const s=(T-3.2)/1.3;lift=DOOR_Y;L.set(lerp(TOWER_X,-1.25,s),DOOR_Y,0);walking=true;
+  }else{enterRocket();return;}
+  if(T>=.8) cabin.position.y=lift;
+  heroPos.copy(padGroup.localToWorld(L));
+  hero.g.position.copy(heroPos);
+  hero.g.quaternion.copy(padGroup.quaternion).multiply(yawQ(yaw));
+  animateHero(walking,7,dt,now);
+  hint(T<3.2&&T>=.8?'Der Aufzug fährt hoch …':'');
+}
+function enterRocket(){
+  mode='rocket';hero.g.visible=false;firstPerson=false;snapCam=true;hint('<b>Shift</b> drücken: Plasma zünden und abheben!');
+  hintTimer=4;
+}
+let hintTimer=0;
+function exitRocket(){
+  mode='walk';
+  if(RK.onPad){placeHero(padLocal(0,0,-5.2),padLocal(0,0,0));}
+  else{
+    const up=tmp.copy(RK.pos).normalize();
+    const back=new V(0,0,-1).applyQuaternion(RK.q);back.sub(tmp2.copy(up).multiplyScalar(back.dot(up)));
+    if(back.lengthSq()<1e-6)back.copy(Math.abs(up.y)<.9?UP:AX).cross(up);
+    back.normalize();
+    const spot=RK.pos.clone().addScaledVector(back,4.5);
+    placeHero(spot,RK.pos);
+  }
+  hint('');updateInfo();
+}
+
+// ---------- Rakete fliegen ----------
+const nose=new V(), radial=new V(), acc=new V(), pt=new V(), towerBase=new V(), towerUp=new V();
+function rocketHitsTower(p){
+  tmp.copy(p).sub(towerBase);const along=tmp.dot(towerUp);
+  if(along<-1||along>TOWER_H+.6) return false;
+  return tmp.addScaledVector(towerUp,-along).length()<2.0;
+}
+function updateRocket(dt){
+  nose.set(0,1,0).applyQuaternion(RK.q);
+  if(!RK.landed){
+    // W Nase runter, S Nase hoch, A links, D rechts (aus Sicht der Kamera hinter der Rakete)
+    const pitch=(keys.w?1:0)-(keys.s?1:0), side=(keys.a?1:0)-(keys.d?1:0);
+    if(pitch) RK.q.multiply(qTmp.setFromAxisAngle(AX,pitch*TURN*dt));
+    if(side) RK.q.multiply(qTmp.setFromAxisAngle(AZ,-side*TURN*dt));
+    RK.q.normalize();nose.set(0,1,0).applyQuaternion(RK.q);
+  }
+  RK.thrust=!!keys.run;
+  const r=RK.pos.length();radial.copy(RK.pos).divideScalar(r);
+  const g=GRAV*(R/r)*(R/r);
+  if(RK.landed){
+    RK.vel.set(0,0,0);
+    if(RK.thrust&&nose.dot(radial)*THRUST>g){RK.landed=false;RK.onPad=false;hintTimer=Math.min(hintTimer,1.5);}
+    else if(wantE){exitRocket();return;}
+    if(RK.landed) return;
+  }
+  acc.copy(radial).multiplyScalar(-g);
+  if(RK.thrust) acc.addScaledVector(nose,THRUST);
+  RK.vel.addScaledVector(acc,dt);
+  RK.pos.addScaledVector(RK.vel,dt);
+
+  // Zusammenstöße: Boden (Fuß, Mitte, Spitze) und Kranturm
+  towerBase.copy(padLocal(TOWER_X,0,0));towerUp.copy(padY);
+  const speed=RK.vel.length();
+  for(const k of [.5*ROCKET_H,ROCKET_H]){
+    pt.copy(RK.pos).addScaledVector(nose,k);
+    if(pt.length()<solidR(tmp.copy(pt).normalize())||rocketHitsTower(pt)){explode();return;}
+  }
+  if(rocketHitsTower(RK.pos)){explode();return;}
+  const dir=tmp.copy(RK.pos).normalize(), gr=solidR(dir);
+  if(RK.pos.length()<gr){
+    const tilt=Math.acos(Math.min(1,nose.dot(dir)));
+    if(speed>CRASH||tilt>.6){explode();return;}
+    RK.pos.copy(dir).multiplyScalar(gr);RK.vel.set(0,0,0);RK.landed=true;RK.onPad=onPad(dir);
+    hint('Gelandet! <b>E</b> aussteigen');hintTimer=3;
+  }
+}
+
+// ---------- Explosion, Trümmer, Neustart ----------
+const debris=[];
+const flash=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshBasicMaterial({color:0xffc060,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));
+flash.visible=false;scene.add(flash);
+const boomLight=new THREE.PointLight(0xff9a40,0,120,2);scene.add(boomLight);
+let deadT=0, shake=0;
+const boomAt=new V();
+function explode(){
+  RK.alive=false;RK.thrust=false;rocket.g.visible=false;
+  mode='dead';deadT=0;shake=1.4;
+  nose.set(0,1,0).applyQuaternion(RK.q);
+  boomAt.copy(RK.pos).addScaledVector(nose,3.5);
+  const d=new V(),p=new V(),v=new V(),up=boomAt.clone().normalize();
+  for(let i=0;i<320;i++){
+    d.copy(randDir());p.copy(boomAt).addScaledVector(d,Math.random()*2.2);
+    v.copy(d).multiplyScalar(6+Math.random()*22).addScaledVector(up,4).addScaledVector(RK.vel,.15);
+    fire.spawn(p,v,.5+Math.random()*1.0,[1,.96,.65],[.85,.18,.03],2,7,1,1.8,0);
+  }
+  for(let i=0;i<160;i++){
+    d.copy(randDir());p.copy(boomAt).addScaledVector(d,Math.random()*3);
+    v.copy(d).multiplyScalar(2+Math.random()*7).addScaledVector(up,2);
+    smoke.spawn(p,v,2.2+Math.random()*2,[.42,.38,.35],[.12,.12,.14],3,12,.8,.7,2.5);
+  }
+  const mats=[M.white,M.white,M.red,M.grey,M.dark];
+  for(let i=0;i<16;i++){
+    const s=.3+Math.random()*.6;
+    const o=new THREE.Mesh(new THREE.BoxGeometry(s,s*(.5+Math.random()),s*.4),mats[i%mats.length]);
+    o.position.copy(boomAt).addScaledVector(randDir(),1);o.castShadow=true;scene.add(o);
+    debris.push({o,v:randDir().multiplyScalar(8+Math.random()*16).addScaledVector(up,8),w:randDir().multiplyScalar(6),rest:false});
+  }
+  flash.position.copy(boomAt);flash.visible=true;flash.scale.setScalar(.1);
+  boomLight.position.copy(boomAt);boomLight.intensity=8;
+  boom();
+  hint('💥 <b>Bumm!</b> Die Rakete ist kaputt …');
+  updateInfo();
+}
+function updateDebris(dt){
+  for(const b of debris){
+    if(b.rest) continue;
+    const r=b.o.position.length();
+    b.v.addScaledVector(b.o.position,-GRAV*dt/r);
+    b.o.position.addScaledVector(b.v,dt);
+    b.o.rotation.x+=b.w.x*dt;b.o.rotation.y+=b.w.y*dt;b.o.rotation.z+=b.w.z*dt;
+    const dir=tmp.copy(b.o.position).normalize(),gr=solidR(dir)+.15;
+    if(b.o.position.length()<gr){b.o.position.copy(dir).multiplyScalar(gr);b.v.multiplyScalar(-.25);if(b.v.length()<1.5)b.rest=true;}
+  }
+}
+function updateDead(dt){
+  deadT+=dt;
+  if(deadT>1.2) hint('Gleich stehst du wieder neben deiner Rakete …');
+  if(deadT>3.4) respawn();
+}
+// Notruf: Rakete und Figur zurück zum Startplatz (falls man ins All davongeflogen ist)
+function rescue(){resetRocket();mode='rocket';snapCam=true;plasma.clear();hint('📡 Notruf: zurück am Startplatz');hintTimer=2.5;updateInfo();}
+function respawn(){
+  debris.forEach(b=>{scene.remove(b.o);b.o.geometry.dispose();});debris.length=0;
+  resetRocket();
+  mode='walk';
+  placeHero(padLocal(0,0,-5.2),padLocal(0,0,0));
+  hint('');updateInfo();
+}
+
+// ---------- Kamera ----------
+const camPos=new V(), lastTarget=new V(), lookV=new V();
+let hasLast=false;
+function placeCam(dt,wantPos,target,lookAt,up,rate){
+  // erst mit dem Ziel mitbewegen, dann weich nachführen: so hängt die Kamera auch bei hohem Tempo nicht hinterher
+  const wl=wantPos.length(), wd=tmp.copy(wantPos).normalize(), minR=solidR(wd)+1.2;
+  if(wl<minR) wantPos.copy(wd).multiplyScalar(minR);
+  if(snapCam||!hasLast){camPos.copy(wantPos);cam.up.copy(up);}
+  else camPos.add(tmp2.copy(target).sub(lastTarget));
+  lastTarget.copy(target);hasLast=true;
+  camPos.lerp(wantPos,1-Math.exp(-dt*rate));
+  cam.up.lerp(up,1-Math.exp(-dt*6)).normalize();
+  cam.position.copy(camPos);
+  if(shake>0){cam.position.x+=(Math.random()-.5)*shake;cam.position.y+=(Math.random()-.5)*shake;cam.position.z+=(Math.random()-.5)*shake;}
+  cam.lookAt(lookAt);
+}
+
+// ---------- Spielschleife ----------
+let beaconT=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  if(!planet) return;
+  const pressedE=wantE;
+  let bob=0;
+  if(mode==='walk') bob=updateWalk(dt,now);
+  else if(mode==='board') updateBoard(dt,now);
+  else if(mode==='rocket') updateRocket(dt);
+  else if(mode==='dead') updateDead(dt);
+  if(pressedE) wantE=false;
+  setUiMode(mode==='rocket'?'rocket':'walk');
+
+  // Rakete zeichnen, Plasma ausstoßen
+  rocket.g.position.copy(RK.pos);rocket.g.quaternion.copy(RK.q);
+  const burning=RK.alive&&RK.thrust&&mode==='rocket';
+  rocket.flame.visible=burning;
+  rocket.light.intensity+=((burning?3.2:0)-rocket.light.intensity)*Math.min(1,dt*12);
+  if(burning){
+    const fl=.85+Math.random()*.35;rocket.flame.scale.set(1,fl,1);
+    nose.set(0,1,0).applyQuaternion(RK.q);
+    const nz=tmp.copy(RK.pos).addScaledVector(nose,.1);
+    const n=Math.round(dt*320);
+    for(let i=0;i<n;i++){
+      const v=tmp2.copy(nose).multiplyScalar(-(30+Math.random()*12)).add(RK.vel).addScaledVector(randDir(),3.5);
+      plasma.spawn(nz,v,.35+Math.random()*.3,[.55,.8,1],[.45,.15,.95],1.0,3.4,.32,1.4,0);
+    }
+    // Staubwolke, wenn das Plasma auf den Boden trifft
+    const dir=axis.copy(RK.pos).normalize(),alt=RK.pos.length()-solidR(dir);
+    if(alt<10&&nose.dot(dir)>.5){
+      const gp=look.copy(dir).multiplyScalar(solidR(dir)+.4);
+      for(let i=0;i<Math.round(dt*90);i++){
+        const t=randDir();t.sub(tmp.copy(dir).multiplyScalar(t.dot(dir))).normalize();
+        smoke.spawn(gp,t.multiplyScalar(8+Math.random()*8).addScaledVector(dir,1.5),1.2+Math.random(),[.78,.74,.68],[.55,.52,.5],1.5,6,.55*(1-alt/10),1.2,0);
+      }
+    }
+  }
+  if(thrustGain){thrustGain.gain.setTargetAtTime(burning&&!muted?.32:0,AC.currentTime,.05);}
+  plasma.update(dt);fire.update(dt);smoke.update(dt);
+  updateDebris(dt);
+  if(mode!=='board') cabin.position.y+=(0-cabin.position.y)*Math.min(1,dt*1.5);
+  beaconT+=dt;beacon.visible=(beaconT%1.2)<.6;
+  if(flash.visible){const s=flash.scale.x+dt*40;flash.scale.setScalar(s);flash.material.opacity=Math.max(0,1-s/16);if(s>16)flash.visible=false;}
+  boomLight.intensity*=Math.exp(-dt*2.5);
+  shake*=Math.exp(-dt*3);if(shake<.02)shake=0;
+  if(hintTimer>0){hintTimer-=dt;if(hintTimer<=0&&mode==='rocket'&&!RK.landed)hint('');}
+
+  // Licht und Schatten folgen dem, was man gerade steuert
+  const focus=mode==='rocket'?look.copy(RK.pos).addScaledVector(nose.set(0,1,0).applyQuaternion(RK.q),4):mode==='dead'?boomAt:heroPos;
   lamp.position.copy(heroPos).addScaledVector(P.p,2.4).addScaledVector(P.f,1.4);
-  sun.target.position.copy(heroPos);
-  sun.position.copy(heroPos).addScaledVector(SUN,200);
+  lamp.intensity=mode==='walk'?1.2:0;
+  sun.target.position.copy(focus);
+  sun.position.copy(focus).addScaledVector(SUN,200);
 
   // Kamera
-  if(firstPerson){
+  if(mode==='walk'&&firstPerson){
     cam.position.copy(heroPos).addScaledVector(P.p,2.0+bob).addScaledVector(P.f,.35);
     cam.up.copy(P.p);
-    look.copy(cam.position).addScaledVector(P.f,10).addScaledVector(P.p,-.8);
-  } else {
+    cam.lookAt(look.copy(cam.position).addScaledVector(P.f,10).addScaledVector(P.p,-.8));
+    camPos.copy(cam.position);lastTarget.copy(heroPos);
+  }else if(mode==='walk'){
     want.copy(heroPos).addScaledVector(P.p,camDist*.5).addScaledVector(P.f,-camDist);
-    const wl=want.length(), wd=tmp.copy(want).normalize(), minR=R+Math.max(heightAt(wd),0)+1.2;
-    if(wl<minR) want.copy(wd).multiplyScalar(minR);
-    if(snapCam){cam.position.copy(want);cam.up.copy(P.p);}
-    cam.position.lerp(want,1-Math.exp(-dt*5));
-    cam.up.lerp(P.p,1-Math.exp(-dt*6)).normalize();
-    look.copy(heroPos).addScaledVector(P.p,1.6);
+    placeCam(dt,want,heroPos,lookV.copy(heroPos).addScaledVector(P.p,1.6),P.p,5);
+  }else if(mode==='board'){
+    want.copy(heroPos).addScaledVector(padY,5).addScaledVector(padZ,-13).addScaledVector(padX,-3);
+    placeCam(dt,want,heroPos,heroPos.clone().addScaledVector(padY,1.5),padY,4);
+  }else if(mode==='rocket'){
+    nose.set(0,1,0).applyQuaternion(RK.q);
+    const zl=new V(0,0,1).applyQuaternion(RK.q), up=radial.copy(RK.pos).normalize();
+    const center=RK.pos.clone().addScaledVector(nose,4.5);
+    const back=new V().addScaledVector(zl,-.85).addScaledVector(nose,-.3).addScaledVector(up,.4).normalize();
+    want.copy(center).addScaledVector(back,rocketDist);
+    placeCam(dt,want,center,center,up,4);
+  }else{
+    want.copy(camPos);
+    placeCam(dt,want,lastTarget,boomAt,tmp.copy(boomAt).normalize(),2);
   }
   snapCam=false;
-  cam.lookAt(look);
   sky.position.copy(cam.position);
 
-  const s=P.p.dot(SUN), z=s>.08?'Tagseite':s<-.08?'Nachtseite':'Dämmerung';
+  // Flug-Anzeige
+  if(mode==='rocket'){
+    const dir=tmp.copy(RK.pos).normalize(), alt=Math.max(0,RK.pos.length()-solidR(dir)), sp=RK.vel.length();
+    const danger=!RK.landed&&alt<40&&sp>CRASH&&RK.vel.dot(dir)<0;
+    if(alt>R*1.5&&!hintNow&&RK.vel.dot(dir)>0){hint('Weit draußen im All … <b>N</b> Notruf zurück');hintTimer=3;}
+    flightEl.innerHTML=`<span>Tempo <b>${sp.toFixed(0)}</b></span><span>Höhe <b>${alt.toFixed(0)}</b></span>`+
+      (RK.landed?'<em class="ok">gelandet</em>':danger?'<em class="warn">Zu schnell!</em>':'');
+  }
+
+  const zp=mode==='rocket'?tmp.copy(RK.pos).normalize():P.p;
+  const s=zp.dot(SUN), z=s>.08?'Tagseite':s<-.08?'Nachtseite':'Dämmerung';
   if(z!==zoneState){zoneState=z;zoneTxt.textContent=z;zone.classList.toggle('night',s<-.08);}
   renderer.render(scene,cam);
 }
+// Nur für automatische Tests: ?debug an der Adresse
+if(location.search.includes("debug")) window.__dbg={P,RK,heroPos,padDir,cam,camPos,get mode(){return mode},
+  goToTower(){placeHero(padLocal(TOWER_X+1.6,0,-1.6),padLocal(TOWER_X,0,0));}};
 setSize(sizeIdx,true);
 requestAnimationFrame(frame);
 }
