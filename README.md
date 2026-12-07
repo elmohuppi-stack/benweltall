@@ -21,7 +21,7 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | Shift | rennen |
 | Leertaste | springen |
 | E | am Kran: mit dem Aufzug in die Rakete · an der gelandeten Rakete oder am SSTO: einsteigen |
-| V | Ansicht wechseln: dritte Person ⇄ erste Person |
+| V | Ansicht wechseln: dritte Person → erste Person (durch die Augen) → zweite Person (Kamera vor der Figur, schaut sie an) |
 | 1 – 4, + / − | Größe des Heimatplaneten: 10×, 30×, 100×, 200× |
 | M | Ton an/aus |
 | Mausrad | Abstand der Kamera |
@@ -34,10 +34,16 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | W / S | Nase runter / hoch |
 | A / D | nach links / rechts |
 | Leertaste | Stufe 1 abtrennen |
+| L | Landeautomatik an/aus |
+| C | Kamera wechseln: Auto / Folgen / Ziel / Seite |
 | E | aussteigen (nur gelandet) |
 | N | Notruf: zurück zum Startplatz, Tank voll |
 
 Die Rakete hat zwei Stufen wie in KSP. Stufe 1 hat viel Schub (26) und Treibstoff für 30 Sekunden. Ist sie leer, trennt man sie mit der Leertaste ab; sie fällt herunter und zerschellt. Stufe 2 mit Fenster und Tür hat ein kleines Triebwerk (Schub 15, 55 Sekunden) und klappt Landebeine aus. Die Fluganzeige zeigt die Stufe und einen Tankbalken.
+
+Kamera im Flug (Taste C): **Folgen** hängt hinter dem Triebwerk und schaut in Richtung der Nase. **Ziel** schaut über die Rakete hinweg auf den Zielplaneten, bei der Landung von oben auf den Landeplatz. **Seite** ist die Ansicht schräg von der Seite, wie am Boden. **Auto** (Standard) nimmt „Folgen“ und mit Autopilot „Ziel“, denn beim Bremsen zeigt die Nase vom Planeten weg.
+
+**Ziel anvisieren und Landeautomatik** (Rakete und SSTO): Ein grüner Kreis zeigt, wohin die Nase zeigt. Der Planet darin wird mit 🎯 als Ziel markiert. **L** schaltet den Autopiloten ein. Er fliegt zum Ziel oder, ohne Ziel, zum nächsten Planeten, sucht einen Landeplatz ohne Wasser und Lava, bremst rechtzeitig und setzt senkrecht auf. Die Rakete trennt dabei Stufe 1 selbst ab, das SSTO fliegt mit den VTOL-Düsen. Reicht der Treibstoff nicht, nimmt der Autopilot einen Reservetank. Der Flug von zu Hause nach Ozeana dauert etwa dreieinhalb Minuten.
 
 Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Rakete, und man steht kurz darauf wieder neben einer neuen Rakete auf dem Startplatz.
 
@@ -51,6 +57,8 @@ Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Raket
 | S | ab Tempo 45 hochziehen und abheben |
 | W / S | in der Luft Nase runter / hoch |
 | Leertaste | VTOL an/aus |
+| L | Landeautomatik an/aus |
+| C | Kamera wechseln: Auto / Folgen / Ziel |
 | F | aussteigen (wenn es steht) |
 | N | Notruf: zurück auf die Landebahn, Tank voll |
 

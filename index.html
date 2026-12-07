@@ -33,7 +33,7 @@ canvas{display:block}
 #keys:not(.plane) .qe{visibility:hidden}
 #hint{bottom:22px;left:50%;transform:translateX(-50%);font-size:20px;font-weight:700;text-align:center;white-space:nowrap}
 #hint b{display:inline-block;min-width:30px;padding:0 8px;margin-right:6px;border-radius:8px;background:#ffd84a;color:#16203a}
-#flight{top:14px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:center;font-size:17px}
+#flight{top:14px;left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;font-size:17px;white-space:nowrap}
 #flight b{font-size:22px;color:#ffd84a;min-width:36px;display:inline-block;text-align:right;font-variant-numeric:tabular-nums}
 #flight em{font-style:normal;font-weight:700;padding:2px 10px;border-radius:999px}
 #flight em.warn{background:#e8413c;animation:blink .5s steps(2) infinite}
@@ -44,6 +44,13 @@ canvas{display:block}
 #flight .fuel u{display:block;height:100%;background:#4fd06a;border-radius:6px}
 #flight .fuel.low u{background:#e8413c}
 #flight em.vt{background:#3d86ff}
+#flight em.ap{background:#8a4fff}
+#flight .aim{color:#7dffa0;font-weight:700}
+#flight .aim small{color:#cfd6e6;font-weight:400;margin-left:4px}
+#reticle{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid rgba(125,255,160,.75);border-radius:50%;pointer-events:none}
+#reticle::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:rgba(125,255,160,.9)}
+.plabel.aim{color:#7dffa0}
+.plabel.aim::before{border-color:#7dffa0;background:#7dffa0}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .plabel{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000,0 0 10px #000;margin:-28px 0 0 -40px;padding-left:14px}
 .plabel::before{content:'';position:absolute;left:0;top:7px;width:8px;height:8px;border-radius:50%;border:2px solid #ffd84a}
@@ -73,7 +80,7 @@ canvas{display:block}
 <div id="help" class="panel">
   <div id="helpWalk">
   <b>E</b> Kran / einsteigen / SSTO<br>
-  <b>V</b> Ansicht wechseln<br>
+  <b>V</b> Ansicht: 3. / 1. / 2. Person<br>
   <b>+ / −</b> Planetengröße<br>
   <b>1 – 4</b> Größe 10×, 30×, 100×, 200×<br>
   <b>Leertaste</b> springen<br>
@@ -87,6 +94,8 @@ canvas{display:block}
   <b>S</b> Nase hoch<br>
   <b>A / D</b> links / rechts<br>
   <b>Leertaste</b> Stufe 1 abtrennen<br>
+  <b>L</b> Landeautomatik (Ziel anvisieren)<br>
+  <b>C</b> Kamera wechseln<br>
   <b>E</b> aussteigen (gelandet)<br>
   <b>N</b> Notruf: zurück zum Startplatz<br>
   <b>M</b> Ton an/aus<br>
@@ -101,6 +110,8 @@ canvas{display:block}
   <b>A / D</b> in der Luft: kippen<br>
   <b>Q / E</b> nach links / rechts fliegen<br>
   <b>Leertaste</b> VTOL an (schweben)<br>
+  <b>L</b> Landeautomatik (Ziel anvisieren)<br>
+  <b>C</b> Kamera wechseln<br>
   <b>F</b> aussteigen (steht still)<br>
   <b>N</b> Notruf: zurück nach Hause<br>
   <span style="opacity:.8">Landen: flach und langsam sinken!<br>Auf der Landebahn wird getankt.</span>
@@ -112,12 +123,15 @@ canvas{display:block}
   <b>A / D</b> zur Seite<br>
   <b>Q / E</b> drehen<br>
   <b>Leertaste</b> VTOL aus<br>
+  <b>L</b> Landeautomatik<br>
+  <b>C</b> Kamera wechseln<br>
   <b>F</b> aussteigen (gelandet)<br>
   <b>N</b> Notruf: zurück nach Hause
   </div>
 </div>
 <div id="labels"></div>
 <div id="flight" class="panel hide"></div>
+<div id="reticle" class="hide"></div>
 <div id="hint" class="panel hide"></div>
 <div id="busy" class="hide">Planet wird gebaut …</div>
 <div id="start"><div><h1>Mein Planet</h1><p>Steig in die Rakete oder ins SSTO und flieg zu sechs anderen Planeten!</p><span class="btn">Klicken zum Starten</span>
@@ -807,13 +821,13 @@ function updatePatch(focus,force){
 // ---------- Spielzustand ----------
 const P={p:new V(),f:new V(),h:0,jump:0,vy:0,phase:0,blink:3};
 let cur=HOME;                       // Planet, auf dem die Figur steht
-let firstPerson=false, camDist=9, rocketDist=22, planeDist=26, building=false;
+let firstPerson=false, secondPerson=false, camDist=9, rocketDist=22, planeDist=26, building=false;
 let mode='walk', veh=null;          // walk | board | fly | dead
 const heroPos=new V();
 const info=document.getElementById('info'), busy=document.getElementById('busy');
 function where(){return mode==='fly'&&veh?nearest(veh.pos):cur;}
 function updateInfo(){
-  const what=mode==='fly'?(veh.kind==='rocket'?'Rakete':'SSTO'):mode==='dead'?'Bumm!':firstPerson?'First Person':'Third Person';
+  const what=mode==='fly'?(veh.kind==='rocket'?'Rakete':'SSTO'):mode==='dead'?'Bumm!':firstPerson?'First Person':secondPerson?'Second Person':'Third Person';
   info.textContent=where().name+(where()===HOME?' '+SIZES[sizeIdx]+'×':'')+' · '+what;
 }
 
@@ -933,10 +947,15 @@ let wantE=false, wantF=false;   // E: einsteigen / Rakete aussteigen · F: SSTO 
 function setKey(e,on){const k=map[e.code];if(!k)return;e.preventDefault();keys[k]=on;if(caps[k])document.getElementById(caps[k]).classList.toggle('on',on);}
 addEventListener('keydown',e=>{
   if(!e.repeat){
-    if(e.code==='KeyV'&&mode==='walk'){firstPerson=!firstPerson;hero.g.visible=!firstPerson;snapCam=true;updateInfo();}
+    if(e.code==='KeyV'&&mode==='walk'){
+      if(firstPerson){firstPerson=false;secondPerson=true;}else if(secondPerson)secondPerson=false;else firstPerson=true;
+      hero.g.visible=!firstPerson;snapCam=true;updateInfo();
+    }
     if(e.code==='KeyE') wantE=true;
     if(e.code==='KeyF') wantF=true;
     if(e.code==='KeyN'&&mode==='fly') rescue();
+    if(e.code==='KeyL'&&mode==='fly') toggleAP();
+    if(e.code==='KeyC'&&mode==='fly') cycleCam();
     if(e.code==='Space'&&mode==='fly'){if(veh===PL)toggleVtol();else stage();}
     if(e.code==='KeyM'){muted=!muted;if(master)master.gain.value=muted?0:.55;}
     if(e.key==='+'||e.code==='NumpadAdd') setSize(sizeIdx+1);
@@ -958,7 +977,7 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 
 // ---------- Anzeigen ----------
 const zone=document.getElementById('zone'), zoneTxt=zone.querySelector('span');
-const hintEl=document.getElementById('hint'), flightEl=document.getElementById('flight');
+const hintEl=document.getElementById('hint'), flightEl=document.getElementById('flight'), reticle=document.getElementById('reticle');
 const lbl={w:document.querySelector('#kW span'),a:document.querySelector('#kA span'),s:document.querySelector('#kS span'),d:document.querySelector('#kD span'),run:document.querySelector('#kShift span')};
 let hintNow='',uiMode='',hintTimer=0;
 function hint(t){if(t!==hintNow){hintNow=t;hintEl.innerHTML=t;hintEl.classList.toggle('hide',!t);}}
@@ -998,7 +1017,8 @@ function updateLabels(){
     if(tmp.z>1||Math.abs(tmp.x)>1.1||Math.abs(tmp.y)>1.1){e.style.display='none';return;}
     e.style.display='block';
     e.style.transform=`translate(${(tmp.x+1)/2*W}px,${(1-tmp.y)/2*H}px)`;
-    const t=pl.name+' · '+fmtDist(dist);if(e.textContent!==t)e.textContent=t;
+    const t=(pl===aimPl?'🎯 ':'')+pl.name+' · '+fmtDist(dist);if(e.textContent!==t)e.textContent=t;
+    e.classList.toggle('aim',pl===aimPl||(AP.on&&pl===AP.pl));
   });
 }
 
@@ -1091,11 +1111,12 @@ function updateBoard(dt,now){
   hint(T<3.2&&T>=.8?'Der Aufzug fährt hoch …':'');
 }
 function enterVehicle(v){
-  veh=v;mode='fly';hero.g.visible=false;firstPerson=false;snapCam=true;
+  veh=v;mode='fly';hero.g.visible=false;firstPerson=false;secondPerson=false;snapCam=true;
   hint(v.kind==='rocket'?'<b>Shift</b> drücken: Plasma zünden und abheben!':'<b>Shift</b> Gas geben, <b>Q</b>/<b>E</b> lenken, ab Tempo 45 mit <b>S</b> hochziehen! Oder <b>Leertaste</b>: VTOL');
   hintTimer=4;
 }
 function exitVehicle(){
+  apOff();
   const v=veh;mode='walk';veh=null;
   if(v.kind==='rocket'&&v.onBase){placeHero(HOME,padLocal(0,0,-5.2),padLocal(0,0,0));}
   else{
@@ -1119,10 +1140,90 @@ function rocketHitsTower(p){
 const below=(pl,p)=>{tmp.copy(p).sub(pl.c);const r=tmp.length();return r<solidR(pl,tmp.divideScalar(r));};
 function landedHint(){hint('Gelandet! '+(veh===PL?'Anhalten, dann <b>F</b> aussteigen':'<b>E</b> aussteigen'));hintTimer=3;}
 
+// ---------- Ziel anvisieren und Landeautomatik ----------
+// Ziel ist der Planet, auf den die Nase zeigt (Rakete: nach oben, SSTO: nach vorn). L schaltet den Autopiloten ein:
+// er fliegt zu einem Landeplatz auf der zugewandten Seite, bremst rechtzeitig und setzt senkrecht auf.
+const AP={on:false,pl:null,d:new V(),L:new V(),reserve:false};
+let aimPl=null;
+const apA=new V(), apV=new V(), apY=new V(), apQ=new THREE.Quaternion(), apI=new THREE.Quaternion();
+function vehFwd(v,out){return out.set(0,v===RK?1:0,v===RK?0:1).applyQuaternion(v.q);}
+function blocked(from,to,skip){
+  const dl=apV.copy(to.c).sub(from),L=dl.length();dl.divideScalar(L);
+  for(const pl of PLANETS){
+    if(pl===skip)continue;
+    const oc=apA.copy(pl.c).sub(from),t=oc.dot(dl);
+    if(t>0&&t<L&&oc.lengthSq()-t*t<pl.R*pl.R)return true;
+  }
+  return false;
+}
+function computeAim(){
+  aimPl=null;
+  if(mode!=='fly')return;
+  const v=veh,f=vehFwd(v,apY);let best=1e18;
+  for(const pl of PLANETS){
+    const dl=tmp.copy(pl.c).sub(v.pos),dist=dl.length();
+    if(dist<pl.R*1.02)continue;
+    const ang=Math.acos(clamp(dl.dot(f)/dist,-1,1)),lim=Math.asin(Math.min(1,pl.R/dist))+.08;
+    if(ang<lim&&dist<best&&!blocked(v.pos,pl,pl)){best=dist;aimPl=pl;}
+  }
+}
+// Landeplatz: möglichst nah am Punkt unter dem Fahrzeug, aber nicht im Wasser oder in der Lava
+function pickSite(pl,from){
+  const d0=new V().copy(from).sub(pl.c).normalize(),r=mulberry(Math.floor(performance.now()));
+  let best=null,bs=1e9;const c=new V();
+  for(let i=0;i<220;i++){
+    if(i===0)c.copy(d0);else c.copy(d0).addScaledVector(randDir(r),.02+.28*r()).normalize();
+    const h=heightAt(pl,c),wet=pl.water&&h<.4,sc=c.angleTo(d0)+(wet?10:0)+(lavaAt(pl,c)?20:0);
+    if(sc<bs){bs=sc;best=c.clone();}
+  }
+  return best;
+}
+function apOff(msg){AP.on=false;AP.reserve=false;if(msg){hint(msg);hintTimer=3;}}
+function toggleAP(){
+  if(AP.on){apOff('Autopilot aus');return;}
+  if(veh.landed){hint('Erst abheben, dann <b>L</b> drücken');hintTimer=2.5;return;}
+  const pl=aimPl||nearest(veh.pos);
+  AP.on=true;AP.pl=pl;AP.d.copy(pickSite(pl,veh.pos));
+  AP.L.copy(pl.c).addScaledVector(AP.d,solidR(pl,AP.d)+.3);
+  if(veh===PL)PL.vtol=true;
+  hint('🤖 <b>Landeautomatik:</b> fliege nach '+pl.name+' · <b>L</b> aus');hintTimer=3.5;
+}
+// Ein Schritt Autopilot: Wunschtempo zum Landeplatz, daraus die nötige Beschleunigung.
+// Das Fahrzeug dreht seine Schubachse (lokal Y) dorthin und gibt so viel Schub wie nötig. Gibt den Schub (0–1) zurück.
+function apStep(v,dt,maxA){
+  const T=AP.pl,toL=apA.copy(AP.L).sub(v.pos),dist=toL.length();
+  const aB=Math.max(1.5,(maxA-T.g)*.5);
+  let sp=Math.min(500,.75*Math.sqrt(2*aB*dist));
+  if(dist<40)sp=Math.min(sp,1.2+dist*.12);
+  // von oben anfliegen: Zielpunkt liegt erst hoch über dem Landeplatz und sinkt mit der Entfernung
+  apV.copy(AP.L).addScaledVector(AP.d,Math.min(dist*.5,2500)).sub(v.pos).normalize().multiplyScalar(sp);
+  gravity(v.pos,gv);
+  acc.copy(apV).sub(v.vel).multiplyScalar(1.2).sub(gv);
+  const mag=Math.min(acc.length(),maxA);
+  if(mag<.01)acc.copy(AP.d);else acc.normalize();
+  apY.set(0,1,0).applyQuaternion(v.q);
+  apQ.setFromUnitVectors(apY,acc);apI.identity().slerp(apQ,Math.min(1,dt*3));
+  v.q.premultiply(apI).normalize();
+  apY.set(0,1,0).applyQuaternion(v.q);
+  const al=Math.max(0,apY.dot(acc)),f=mag/maxA*al*al*al*al;
+  v.vel.addScaledVector(gv,dt).addScaledVector(apY,f*maxA*dt);
+  v.pos.addScaledVector(v.vel,dt);
+  return f;
+}
+
 function updateRocket(dt){
   const v=RK;
+  if(AP.on&&v.landed)apOff('🤖 Gelandet auf '+v.pl.name+'! <b>E</b> aussteigen');
   nose.set(0,1,0).applyQuaternion(v.q);
-  if(!v.landed){
+  const apOn=AP.on;
+  if(apOn){
+    if(v.stage===1&&v.fuel1<=0)stage();
+    const fk=v.stage===1?'fuel1':'fuel2',f=apStep(v,dt,v.stage===1?S1_THRUST:S2_THRUST);
+    v.thrust=f>.04;
+    if(v.thrust){if(v[fk]>0)v[fk]=Math.max(0,v[fk]-dt*f);else if(!AP.reserve){AP.reserve=true;hint('🤖 Tank leer – der Autopilot nimmt den Reservetank');hintTimer=3;}}
+    nose.set(0,1,0).applyQuaternion(v.q);
+  }
+  if(!apOn&&!v.landed){
     // W Nase runter, S Nase hoch, A links, D rechts (aus Sicht der Kamera hinter der Rakete)
     const pitch=(keys.w?1:0)-(keys.s?1:0), side=(keys.a?1:0)-(keys.d?1:0);
     if(pitch) v.q.multiply(qTmp.setFromAxisAngle(AX,pitch*TURN*dt));
@@ -1130,13 +1231,14 @@ function updateRocket(dt){
     v.q.normalize();nose.set(0,1,0).applyQuaternion(v.q);
   }
   const thr=v.stage===1?S1_THRUST:S2_THRUST, fk=v.stage===1?'fuel1':'fuel2';
+  const pl=nearest(v.pos);
+  if(!apOn){
   v.thrust=!!keys.run&&v[fk]>0;
   if(keys.run&&v[fk]<=0&&!v.emptyHint){
     v.emptyHint=1;hintTimer=4;
     hint(v.stage===1?'Stufe 1 ist leer! <b>Leertaste</b>: abtrennen':'⛽ Tank leer! <b>N</b> Notruf zurück');
   }
   if(v.thrust) v[fk]=Math.max(0,v[fk]-dt);
-  const pl=nearest(v.pos);
   radial.copy(v.pos).sub(pl.c).normalize();
   gravity(v.pos,gv);
   if(v.landed){
@@ -1149,6 +1251,7 @@ function updateRocket(dt){
   if(v.thrust) acc.addScaledVector(nose,thr);
   v.vel.addScaledVector(acc,dt);
   v.pos.addScaledVector(v.vel,dt);
+  }
   const speed=v.vel.length(), H=v.stage===1?ROCKET_H:ROCKET_H-S2_BASE;
   for(const k of [.5*H,H]){
     pt.copy(v.pos).addScaledVector(nose,k);
@@ -1211,6 +1314,14 @@ function updatePlane(dt){
   v.thrust=!!keys.run&&!v.vtol&&v.fuel>0;
   if(keys.run&&!v.vtol&&v.fuel<=0) planeEmpty();
   v.lift=0;
+  if(AP.on&&v.landed)apOff('🤖 Gelandet auf '+v.pl.name+'! <b>F</b> aussteigen');
+  if(AP.on){
+    v.thrust=false;v.vtol=true;
+    const f=apStep(v,dt,VTOL_ACC);v.lift=f;
+    if(v.fuel>0)v.fuel=Math.max(0,v.fuel-dt*f*VTOL_ACC/P_THRUST);
+    else if(!AP.reserve){AP.reserve=true;hint('🤖 Tank leer – der Autopilot nimmt den Reservetank');hintTimer=3;}
+    planeTouch(pl);return;
+  }
   const up=radial.copy(v.pos).sub(pl.c).normalize();
   if(v.landed&&v.vtol){
     // VTOL am Boden: Shift hebt senkrecht ab
@@ -1345,7 +1456,7 @@ function blast(at,vel,size){
   boomLight.position.copy(at);boomLight.intensity=8*size;
 }
 function explode(){
-  const v=veh;
+  const v=veh;apOff();
   v.alive=false;v.thrust=false;v.model.g.visible=false;
   mode='dead';deadT=0;shake=1.4;
   const c=v.kind==='rocket'?new V(0,v.stage===1?3.5:2.5,0):new V(0,2,0);
@@ -1392,6 +1503,7 @@ function respawn(){
 }
 // Notruf: Fahrzeug zurück zu seinem Platz zu Hause
 function rescue(){
+  apOff();
   if(veh===RK)resetRocket();else resetPlane();
   snapCam=true;plasma.clear();updatePatch(veh.pos,true);
   hint('📡 Notruf: zurück zu Hause');hintTimer=2.5;updateInfo();
@@ -1442,6 +1554,27 @@ function updateSky(){
 
 // ---------- Spielschleife ----------
 let beaconT=0;
+let chaseK=0;
+// Kamera-Modi (Taste C): Auto = ohne Autopilot „Folgen“, mit Autopilot „Ziel“
+const CAM_MODES=['auto','folgen','ziel','seite'], CAM_NAMES={auto:'Auto',folgen:'Folgen (Blick nach vorn)',ziel:'Ziel (Blick zum Planeten)',seite:'Seite'};
+let camMode=0, zInit=false;
+const zDir=new V(), zUp=new V(), tgtDir=new V();
+function camEff(){const m=CAM_MODES[camMode];return m==='auto'?(AP.on?'ziel':'folgen'):m;}
+function cycleCam(){
+  camMode=(camMode+1)%CAM_MODES.length;
+  if(veh===PL&&CAM_MODES[camMode]==='seite')camMode=0;
+  hint('📷 Kamera: <b>'+CAM_NAMES[CAM_MODES[camMode]]+'</b>');hintTimer=2;
+}
+// Blick zum Ziel: Kamera hinter dem Fahrzeug, schaut auf den Zielplaneten (oder den nächsten). Ergebnis: back = Kameraplatz
+function zielView(dt,c,dist){
+  const T=AP.on?AP.pl:(aimPl||nearest(c));
+  tgtDir.copy(T.c).sub(c).normalize();
+  if(snapCam||!zInit){zDir.copy(tgtDir);zInit=true;}else zDir.lerp(tgtDir,1-Math.exp(-dt*3)).normalize();
+  zUp.copy(cam.up).addScaledVector(zDir,-cam.up.dot(zDir));
+  if(zUp.lengthSq()<1e-4)zUp.copy(Math.abs(zDir.y)<.9?UP:AX).addScaledVector(zDir,-(Math.abs(zDir.y)<.9?zDir.y:zDir.x));
+  zUp.normalize();
+  back.copy(c).addScaledVector(zDir,-dist).addScaledVector(zUp,dist*.35);
+}
 const camUpV=new V(), center=new V(), back=new V(), focus=new V(), camQ=new THREE.Quaternion();
 function emitPlasma(origin,dir,baseVel,n){
   for(let i=0;i<n;i++){
@@ -1527,6 +1660,9 @@ function frame(now){
     cam.up.copy(P.p);
     cam.lookAt(look.copy(cam.position).addScaledVector(P.f,10).addScaledVector(P.p,-.8));
     camPos.copy(cam.position);lastTarget.copy(heroPos);
+  }else if(mode==='walk'&&secondPerson){
+    want.copy(heroPos).addScaledVector(P.p,camDist*.3).addScaledVector(P.f,camDist*.9);
+    placeCam(dt,want,heroPos,lookV.copy(heroPos).addScaledVector(P.p,1.4),P.p,5);
   }else if(mode==='walk'){
     want.copy(heroPos).addScaledVector(P.p,camDist*.5).addScaledVector(P.f,-camDist);
     placeCam(dt,want,heroPos,lookV.copy(heroPos).addScaledVector(P.p,1.6),P.p,5);
@@ -1536,17 +1672,37 @@ function frame(now){
   }else if(mode==='fly'&&veh===RK){
     nose.set(0,1,0).applyQuaternion(RK.q);vz.set(0,0,1).applyQuaternion(RK.q);
     const up=radial.copy(RK.pos).sub(fpl.c).normalize();
-    center.copy(RK.pos).addScaledVector(nose,4.5);
+    center.copy(RK.pos).addScaledVector(nose,RK.stage===1?4.5:2.5);
+    // am Boden: schräg von der Seite (Blick aufs Fenster)
     back.set(0,0,0).addScaledVector(vz,-.85).addScaledVector(nose,-.3).addScaledVector(up,.4).normalize();
     want.copy(center).addScaledVector(back,rocketDist);
-    placeCam(dt,want,center,lookV.copy(center),up,4);
+    // im Flug: fest hinter dem Triebwerk, Blick in Flugrichtung der Nase, Fenster oben
+    if(snapCam)camQ.copy(RK.q);else camQ.slerp(RK.q,1-Math.exp(-dt*5));
+    const cn=vx.set(0,1,0).applyQuaternion(camQ), cu=vy.set(0,0,-1).applyQuaternion(camQ);
+    const gd=tmp3.copy(RK.pos).sub(fpl.c),galt=gd.length()-solidR(fpl,gd.normalize());
+    const cm=camEff(), ck=RK.landed||cm==='seite'?0:clamp((galt-3)/25,0,1);
+    chaseK=snapCam?ck:chaseK+(ck-chaseK)*Math.min(1,dt*1.5);
+    if(cm==='ziel'){
+      zielView(dt,center,rocketDist);
+      want.lerp(back,chaseK);lookV.copy(center).addScaledVector(zDir,60*chaseK);up.lerp(zUp,chaseK).normalize();
+    }else{
+      want.lerp(back.copy(center).addScaledVector(cn,-rocketDist).addScaledVector(cu,rocketDist*.42),chaseK);
+      lookV.copy(center).addScaledVector(cn,60*chaseK);
+      up.lerp(cu,chaseK).normalize();
+    }
+    placeCam(dt,want,center,lookV,up,4+10*chaseK);
   }else if(mode==='fly'){
     // Die Kamera hängt fest hinter dem SSTO und dreht mit: kein Umklappen bei Loopings und Saltos
     if(snapCam)camQ.copy(PL.q);else camQ.slerp(PL.q,1-Math.exp(-dt*7));
     vy.set(0,1,0).applyQuaternion(camQ);vz.set(0,0,1).applyQuaternion(camQ);
     center.copy(PL.pos).addScaledVector(vy,2.2);
-    want.copy(center).addScaledVector(vz,-planeDist).addScaledVector(vy,planeDist*.28);
-    placeCam(dt,want,center,lookV.copy(center).addScaledVector(vz,6),vy,14);
+    if(camEff()==='ziel'&&!PL.landed){
+      zielView(dt,center,planeDist);
+      placeCam(dt,want.copy(back),center,lookV.copy(center).addScaledVector(zDir,60),zUp,8);
+    }else{
+      want.copy(center).addScaledVector(vz,-planeDist).addScaledVector(vy,planeDist*.28);
+      placeCam(dt,want,center,lookV.copy(center).addScaledVector(vz,6),vy,14);
+    }
   }else{
     want.copy(camPos);
     placeCam(dt,want,lastTarget,boomAt,tmp3.copy(boomAt).sub(fpl.c).normalize(),2);
@@ -1555,6 +1711,13 @@ function frame(now){
   sky.position.copy(cam.position);
 
   // Flug-Anzeige
+  computeAim();
+  const showRet=mode==='fly'&&!veh.landed&&!AP.on;
+  reticle.classList.toggle('hide',!showRet);
+  if(showRet){
+    tmp.copy(veh.pos).addScaledVector(vehFwd(veh,tmp2),1e5).project(cam);
+    reticle.style.transform=tmp.z<1?`translate(${tmp.x*innerWidth/2}px,${-tmp.y*innerHeight/2}px)`:'translate(-9999px,0)';
+  }
   if(mode==='fly'){
     const pl=fpl,dir=tmp.copy(veh.pos).sub(pl.c).normalize(),alt=Math.max(0,veh.pos.distanceTo(pl.c)-solidR(pl,dir)),sp=veh.vel.length();
     const sinking=veh.vel.dot(dir);
@@ -1563,7 +1726,8 @@ function frame(now){
     const fu=veh===RK?(RK.stage===1?RK.fuel1/S1_FUEL:RK.fuel2/S2_FUEL):PL.fuel/P_FUEL;
     flightEl.innerHTML=`<span>Tempo <b>${sp.toFixed(0)}</b></span><span>Höhe <b>${fmtDist(alt)}</b></span>`+
       `<span class="fuel${fu<.2?' low':''}">${veh===RK?'Stufe '+RK.stage:'Tank'} <i><u style="width:${(fu*100).toFixed(1)}%"></u></i></span>`+
-      (veh===PL&&PL.vtol?'<em class="vt">VTOL</em>':'')+`<span class="pn">${pl.name}</span>`+
+      (veh===PL&&PL.vtol&&!AP.on?'<em class="vt">VTOL</em>':'')+`<span class="pn">${pl.name}</span>`+
+      (AP.on?`<em class="ap">🤖 Autopilot → ${AP.pl.name}</em>`:!veh.landed?`<span class="aim">🎯 ${aimPl?aimPl.name:'–'} <small>L landen</small></span>`:'')+
       (veh.landed?'<em class="ok">'+(veh===PL&&veh.gs>1?'rollt':'gelandet')+'</em>':danger?'<em class="warn">Zu schnell!</em>':'');
   }
   updateSky();
@@ -1575,7 +1739,7 @@ function frame(now){
   renderer.render(scene,cam);
 }
 // Nur für automatische Tests: ?debug an der Adresse
-if(location.search.includes('debug')) window.__dbg={P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
+if(location.search.includes('debug')) window.__dbg={P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
   goToTower(){placeHero(HOME,padLocal(TOWER_X+1.6,0,-1.6),padLocal(TOWER_X,0,0));},
   goToPlane(){placeHero(HOME,PL.pos.clone().addScaledVector(tmp.set(-1,0,0).applyQuaternion(PL.q),8.5),PL.pos);},
   hoverOver(i,alt){const pl=PLANETS[i],d=tmp.copy(SUN);veh.pos.copy(pl.c).addScaledVector(d,pl.R+solidH(pl,d)+alt);veh.vel.set(0,0,0);
