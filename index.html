@@ -1550,7 +1550,20 @@ function pushOut(center,r){
   const d=tmp2.length()*cur.R;
   if(d<r&&d>1e-6)P.p.copy(tmp).addScaledVector(tmp2.normalize(),r/cur.R).normalize();
 }
-const planeParts=[new V(0,0,6),new V(0,0,0),new V(0,0,-6)];
+// Kollisionskreise zu Fuß, in der Ebene des Fahrzeugs (x rechts, y hoch, z vorn), Angaben in Metern.
+// Die Rakete steht auf ihren Flossen (Radius 2,07 m), das SSTO liegt mit Rumpf und Deltaflügeln auf dem Boden.
+const ROCKET_FOOT_R=2.2;
+const PLANE_FOOT=[
+  // Rumpf von der Nase bis zum Heck
+  {p:new V(0,0,7.0),r:1.55},{p:new V(0,0,3.6),r:1.7},{p:new V(0,0,0),r:1.8},
+  {p:new V(0,0,-3.4),r:1.8},{p:new V(0,0,-6.3),r:1.7},
+  // Deltaflügel: Kreise mit der halben Profiltiefe an dieser Stelle
+  {p:new V(1.5,0,-1.6),r:3.6},{p:new V(2.6,0,-2.2),r:3.0},{p:new V(3.7,0,-2.75),r:2.4},
+  {p:new V(4.8,0,-3.3),r:1.8},{p:new V(5.9,0,-3.85),r:1.2},{p:new V(6.7,0,-4.35),r:.85},
+  {p:new V(-1.5,0,-1.6),r:3.6},{p:new V(-2.6,0,-2.2),r:3.0},{p:new V(-3.7,0,-2.75),r:2.4},
+  {p:new V(-4.8,0,-3.3),r:1.8},{p:new V(-5.9,0,-3.85),r:1.2},{p:new V(-6.7,0,-4.35),r:.85},
+];
+const hit=new V();
 function updateWalk(dt,now){
   const inWater=cur.water&&!cur.water.frozen&&P.h<-.2;
   const speed=(keys.run?14:7)*(inWater?.55:1);
@@ -1562,10 +1575,12 @@ function updateWalk(dt,now){
     const ang=move*speed*dt/(cur.R+P.h);
     P.p.applyAxisAngle(axis,ang); P.f.applyAxisAngle(axis,ang);
   }
+  // Hindernisse: Kran, Rakete (Triebwerk, Flossen, Standfüße) und SSTO (Rumpf und Flügel)
   const towerBase=padLocal(TOWER_X,0,0);
   if(cur===HOME)pushOut(towerBase,1.3);
-  if(RK.alive&&RK.pl===cur)pushOut(RK.pos,2.1);
-  if(PL.alive&&PL.pl===cur)for(const pp of planeParts)pushOut(look.copy(pp).applyQuaternion(PL.q).add(PL.pos),1.9);
+  if(RK.alive&&RK.landed&&RK.pl===cur)pushOut(RK.pos,ROCKET_FOOT_R);
+  if(PL.alive&&PL.landed&&PL.pl===cur)
+    for(const f of PLANE_FOOT)pushOut(hit.copy(f.p).applyQuaternion(PL.q).add(PL.pos),f.r);
   treePushHero();
   P.p.normalize(); P.f.addScaledVector(P.p,-P.f.dot(P.p)).normalize();
   const ground=heroGround(cur,P.p);
