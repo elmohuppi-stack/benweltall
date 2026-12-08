@@ -110,6 +110,13 @@ canvas{display:block}
 .vabRow b{flex:1;font-weight:600}
 .vabRow .x{background:none!important;border:0!important;color:#ff9a8a!important;padding:0 4px!important;font-size:15px}
 .vabRow.cut{border:1px dashed rgba(255,216,74,.7)}
+.vabWidth{display:flex;align-items:center;gap:6px;margin:2px 2px 8px}
+.vabWidth span{font-size:12px;opacity:.7;margin-right:2px}
+.vabWidth button{flex:1;padding:5px 6px!important;font-size:13px!important;border-radius:10px!important}
+.vabWidth button.on{background:#ffd84a!important;color:#1a1a2e!important;border-color:#b8901c!important}
+.vabRow .w{background:rgba(255,216,74,.16)!important;border:0!important;color:#ffd84a!important;
+  padding:1px 6px!important;font-size:12px!important;border-radius:6px!important}
+.vabRow .w:hover{background:rgba(255,216,74,.3)!important}
 .vabEmpty{opacity:.6;font-size:13px;padding:6px 4px;line-height:1.4}
 #vab .vabFoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #vabWarn{flex:1;min-width:200px;font-size:15px;color:#ffd0c0}
@@ -200,7 +207,9 @@ canvas{display:block}
   <div class="vabTop"><h2>🛠️ Montagehalle</h2>
     <div class="vabHint">Teil links anklicken: Es kommt oben auf den Stapel. Unten sitzt das Triebwerk, oben die Kapsel – ein Trenner beginnt eine neue Stufe. Ziehen in der Mitte dreht die Vorschau, <b>B</b> oder Esc schließt die Halle.</div></div>
   <div class="vabBody">
-    <div id="vabPalette" class="vabCol"></div>
+    <div id="vabPalette" class="vabCol">
+      <div class="vabWidth" id="vabWidth"></div>
+    </div>
     <div class="vabMid"><canvas id="vabView"></canvas>
       <div id="vabStats" class="vabStats"></div>
       <div class="vabActions">
@@ -717,11 +726,16 @@ const PART_LIST=[
   {id:'decoupler',name:'Trenner',            cat:'Technik',   icon:'✂️', h:.35,  r:1.14, decouple:true},
   {id:'fins',     name:'Flossen',            cat:'Technik',   icon:'🪁', h:.25,  r:1.15, fins:true, foot:2.2},
   {id:'legs',     name:'Landebeine',         cat:'Technik',   icon:'🦵', h:.25,  r:1.12, legs:true},
-  {id:'pod',      name:'Kapsel',             cat:'Kapsel',    icon:'🧑‍🚀', h:2.2,  r:1.08, pod:true, door:.6, info:'Fenster und Tür'},
-  {id:'pod-big',  name:'Große Kapsel',       cat:'Kapsel',    icon:'🛰️', h:2.9,  r:1.28, pod:true, door:.7, info:'zwei Fenster'},
-  {id:'nose',     name:'Spitze',             cat:'Kapsel',    icon:'🔺', h:1.4,  r:1.05, info:'leichter Abschluss'},
+  {id:'pod',      name:'Kapsel',             cat:'Kapsel',    icon:'🧑‍🚀', h:2.2,  r:1.08, pod:true, door:.6, noWidth:true, info:'Fenster und Tür'},
+  {id:'pod-big',  name:'Große Kapsel',       cat:'Kapsel',    icon:'🛰️', h:2.9,  r:1.28, pod:true, door:.7, noWidth:true, info:'zwei Fenster'},
+  {id:'nose',     name:'Spitze',             cat:'Kapsel',    icon:'🔺', h:1.4,  r:1.05, noWidth:true, info:'leichter Abschluss'},
 ];
 const PARTS={};for(const p of PART_LIST)PARTS[p.id]=p;
+// Breite (Durchmesser) je Teil: 1,0 = schmal, 1,4 = mittel, 1,8 = breit.
+// Tanks halten mit der Breite mehr Treibstoff (Volumen ~ Breite²), Triebwerke werden größer und stärker.
+const WIDTHS=[1,1.4,1.8];
+let newW=1;
+const entryOf=e=>typeof e==='string'?{id:e,w:1}:{id:e.id,w:WIDTHS.indexOf(e.w)>=0?e.w:1};
 // Standardrakete: zwei Stufen wie bisher, nur jetzt aus Teilen gesteckt
 const DEFAULT_DESIGN=['engine-l','fins','tank-l','decoupler','engine-s','legs','tank-m','pod'];
 let design=DEFAULT_DESIGN.slice();
@@ -865,18 +879,24 @@ function buildStack(list){
   const g=new THREE.Group(),sections=[];
   let y=0,door=0,sec=null,foot=1.6;
   const newSec=()=>{sec={group:new THREE.Group(),y0:y,h:0,thrust:0,fuelBase:0,fuelMax:0,fuel:0,flames:[],legs:null};sec.group.position.y=y;g.add(sec.group);sections.push(sec);};
-  for(const id of list){
-    const p=PARTS[id];if(!p)continue;
+  for(const raw of list){
+    const e=entryOf(raw),p=PARTS[e.id];if(!p)continue;
+    const w=p.noWidth?1:e.w;
+    const growY=p.thrust?1+(w-1)*.35:1;        // breitere Triebwerke werden auch etwas größer
+    const hEff=p.h*growY;
     if(!sec)newSec();
-    const pg=new THREE.Group();pg.position.y=y-sec.y0;sec.group.add(pg);
-    const res=buildPart(id,pg)||{};
-    if(p.thrust)sec.thrust+=p.thrust;
+    const pg=new THREE.Group();
+    pg.position.y=y-sec.y0;
+    pg.scale.set(w,growY,w);
+    sec.group.add(pg);
+    const res=buildPart(e.id,pg)||{};
+    if(p.thrust)sec.thrust+=Math.round(p.thrust*w*w);      // größere Düse = mehr Schub
     if(res.flame)sec.flames.push(res.flame);
-    if(p.fuel)sec.fuelBase+=p.fuel;
+    if(p.fuel)sec.fuelBase+=Math.round(p.fuel*w*w);        // breiterer Tank = mehr Treibstoff
     if(res.legs)sec.legs=res.legs;
     if(p.pod)door=y+p.door;
-    foot=Math.max(foot,p.foot||p.r+.5);
-    y+=p.h;sec.h=y-sec.y0;
+    foot=Math.max(foot,(p.foot||p.r+.5)*w);
+    y+=hEff;sec.h=y-sec.y0;
     if(p.decouple)sec=null;               // ab hier beginnt die nächste Stufe
   }
   const fk=fuelK();
@@ -2735,7 +2755,8 @@ let vabOpen=false, vabYaw=.7, vabPitch=.18, vabDrag=false, vabPX=0, vabPY=0, vab
 const vabEl=document.getElementById('vab'), vabStackEl=document.getElementById('vabStack'),
   vabPaletteEl=document.getElementById('vabPalette'), vabStatsEl=document.getElementById('vabStats'),
   vabWarnEl=document.getElementById('vabWarn'), vabLaunchBtn=document.getElementById('vabLaunch'),
-  vabView=document.getElementById('vabView');
+  vabWidthEl=document.getElementById('vabWidth'), vabView=document.getElementById('vabView');
+const fmtW=w=>w.toFixed(1).replace('.',',');
 const vabScene=new THREE.Scene();
 vabScene.environment=ENV;
 vabScene.add(new THREE.AmbientLight(0xa8b8ff,.55));
@@ -2755,17 +2776,36 @@ try{
 let vabModel=null;
 const vabTarget=new V();
 
-function buildPalette(){
-  if(paletteBuilt)return; paletteBuilt=true;
+// Breiten-Leiste: gilt für die Teile, die man als Nächstes anklickt
+function buildWidthBar(){
+  vabWidthEl.innerHTML='<span>Breite</span>';
+  for(const w of WIDTHS){
+    const b=document.createElement('button');b.type='button';
+    b.textContent='⌀ '+fmtW(w);
+    if(w===newW)b.className='on';
+    b.addEventListener('click',()=>{newW=w;buildPalette(true);});
+    vabWidthEl.appendChild(b);
+  }
+}
+function clearPalette(){
+  while(vabPaletteEl.lastChild&&vabPaletteEl.lastChild!==vabWidthEl)vabPaletteEl.removeChild(vabPaletteEl.lastChild);
+}
+function buildPalette(force){
+  if(paletteBuilt&&!force)return;
+  paletteBuilt=true;
+  buildWidthBar();
+  clearPalette();
   const cats=[];
   for(const p of PART_LIST)if(cats.indexOf(p.cat)<0)cats.push(p.cat);
   for(const c of cats){
     const h=document.createElement('div');h.className='vabCat';h.textContent=c;vabPaletteEl.appendChild(h);
     for(const p of PART_LIST.filter(q=>q.cat===c)){
-      const stat=p.thrust?('Schub '+p.thrust):p.fuel?('Treibstoff '+p.fuel+' s'):p.decouple?'beginnt eine Stufe':p.pod?(p.info||'Kapsel'):p.fins?'stabilisiert':'klappen aus';
+      const w=p.noWidth?1:newW,k=w*w;
+      const stat=p.thrust?('Schub '+Math.round(p.thrust*k)):p.fuel?('Treibstoff '+Math.round(p.fuel*k)+' s'):
+        p.decouple?'beginnt eine Stufe':p.pod?(p.info||'Kapsel'):p.fins?'stabilisiert':'klappen aus';
       const b=document.createElement('button');b.className='vabPart';b.type='button';
-      b.innerHTML=`<span class="ic">${p.icon}</span><span><b>${p.name}</b><small>${stat}</small></span>`;
-      b.addEventListener('click',()=>{design.push(p.id);vabRefresh();});
+      b.innerHTML=`<span class="ic">${p.icon}</span><span><b>${p.name}</b><small>${stat}${p.noWidth?'':' · ⌀ '+fmtW(w)}</small></span>`;
+      b.addEventListener('click',()=>{design.push({id:p.id,w:p.noWidth?1:newW});vabRefresh();});
       vabPaletteEl.appendChild(b);
     }
   }
@@ -2774,7 +2814,7 @@ function buildPalette(){
 function vabWarnings(st){
   if(!st.sections.length)return 'Noch keine Teile: links ein Triebwerk anklicken.';
   const w=[];
-  if(!design.some(id=>PARTS[id]&&PARTS[id].pod))w.push('Oben fehlt eine Kapsel für dich.');
+  if(!design.some(e=>{const q=PARTS[entryOf(e).id];return !!(q&&q.pod);}))w.push('Oben fehlt eine Kapsel für dich.');
   const first=st.sections[0];
   if(!first.thrust)w.push('Der unterste Abschnitt braucht ein Triebwerk.');
   if(!first.fuelBase)w.push('Der unterste Abschnitt braucht einen Tank.');
@@ -2788,10 +2828,16 @@ function vabRefresh(){
   vabStackEl.innerHTML='';
   if(!design.length)vabStackEl.innerHTML='<div class="vabEmpty">Noch keine Teile. Klick links ein Triebwerk an.</div>';
   for(let i=design.length-1;i>=0;i--){
-    const p=PARTS[design[i]];
+    const e=entryOf(design[i]),p=PARTS[e.id];
     const row=document.createElement('div');row.className='vabRow'+(p.decouple?' cut':'');
-    row.innerHTML=`<span class="ic">${p.icon}</span><b>${p.name}</b><button class="x" type="button" title="entfernen">✕</button>`;
+    const wBtn=p.noWidth?'':`<button class="w" type="button" title="Breite ändern">⌀ ${fmtW(e.w)}</button>`;
+    row.innerHTML=`<span class="ic">${p.icon}</span><b>${p.name}</b>${wBtn}<button class="x" type="button" title="entfernen">✕</button>`;
     row.querySelector('.x').addEventListener('click',()=>{design.splice(i,1);vabRefresh();});
+    const wb=row.querySelector('.w');
+    if(wb)wb.addEventListener('click',()=>{
+      const nw=WIDTHS[(WIDTHS.indexOf(e.w)+1)%WIDTHS.length];
+      design[i]={id:e.id,w:nw};vabRefresh();
+    });
     vabStackEl.appendChild(row);
   }
   const n=st.sections.length;

@@ -53,6 +53,7 @@ Umgesetzt am 8. Dezember 2026. Die Halle war schon einmal da (Phase 2b), wurde z
 - **Flugmodell daran angepasst:** `RK.sect` statt fester Stufen, `stage()` trennt beliebig oft, abgetrennte Stufen fallen als Liste, Kollisionshöhe, Kamera, HUD und der Fußabdruck für die Kollision zu Fuß kommen aus dem Bauplan.
 - **Kran folgt der Kapsel:** Brücke und Aufzug fahren auf die Türhöhe des Bauplans (`rocket.doorY`), der Turm bleibt 9,6 hoch.
 - **Prüfung vor dem Start:** ohne Triebwerk, Tank und Kapsel im untersten Abschnitt bleibt „Fertig“ gesperrt.
+- **Breite je Teil:** ⌀ 1,0 / 1,4 / 1,8 – beim Einbau über die Leiste oben in der Palette gewählt, im Stapel pro Zeile umschaltbar. Schub und Tankinhalt wachsen mit der Breite² (breitere Düse = mehr Schub, breiterer Tank = mehr Treibstoff), Triebwerke werden auch etwas höher; Trenner, Flossen und Landebeine skalieren mit, damit der Stapel zusammenpasst. Kapseln und Spitze bleiben schmal, sonst reicht die Kranbrücke nicht bis zur Tür; der Fußabdruck für die Kollision zu Fuß kommt aus der breitesten Stelle.
 
 Offen für später: Teile per Drag & Drop umsortieren, Seitenbooster, Baupläne speichern (`localStorage` müsste in `datenschutz.html` eingetragen werden), Teile mit Gewicht und Delta-v.
 
