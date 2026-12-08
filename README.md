@@ -2,7 +2,7 @@
 
 Ein kleines 3D-Weltraumspiel im Browser. Ein kleiner Astronaut läuft über einen Spielzeug-Planeten. Eine Seite liegt in der Sonne, die andere im Dunkeln. Der Stil ist verspielt und warm, wie ein Weltraum aus einem Kinderbuch.
 
-**Stand (7. Dezember 2026):** Heimatplanet (Radius 600 km, 1200 km Durchmesser) mit Atmosphäre und blauem Himmel, Startplatz, Kran und zweistufige Rakete, Landebahn mit flugfähigem SSTO (mit VTOL-Schwebemodus), begrenzter Treibstoff und ein Sonnensystem: Sonne in der Mitte, fünf weitere, gleich große Planeten auf Umlaufbahnen und der kleinere Mond Mondkrümel; Flaggen setzen, Helm auf fremden Planeten: Mondkrümel, Glutball, Sandkorn, Eisperle, Lilawelt, Ozeana. Alles in einer HTML-Datei. Online unter <https://games.elmarhepp.de/games/benweltall/>. Wie es weitergeht, steht in [docs/ROADMAP.md](docs/ROADMAP.md).
+**Stand (8. Dezember 2026):** Heimatplanet (Radius 600 km, 1200 km Durchmesser) mit Atmosphäre, Wolken und blauem Himmel, Startplatz, Kran und zweistufige Rakete, Landebahn mit flugfähigem SSTO (mit VTOL-Schwebemodus), begrenzter Treibstoff und ein Sonnensystem: Sonne in der Mitte, fünf weitere, gleich große Planeten auf Umlaufbahnen und der kleinere Mond Mondkrümel; Flaggen setzen, Helm auf fremden Planeten: Mondkrümel, Glutball, Sandkorn, Eisperle, Lilawelt, Ozeana. Rakete, SSTO und Planeten sind detaillierter und realistischer gezeichnet (siehe „Was im Spiel steckt“). Alles in einer HTML-Datei. Online unter <https://games.elmarhepp.de/games/benweltall/>. Wie es weitergeht, steht in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Starten
 
@@ -104,12 +104,16 @@ Auf fremden Planeten trägt die Figur einen Astronautenhelm. Mit **F** setzt sie
 - **Laufen auf der Kugel:** Position und Blickrichtung sind Einheitsvektoren auf der Kugel. Laufen dreht beide um die gemeinsame Achse. Es gibt keine Schwerkraft-Simulation. Die Figur folgt der Bodenhöhe, der Sprung ist eine einfache Wurfparabel.
 - **Licht:** Die Sonne ist ein gerichtetes Licht mit fester Richtung. Der Schattenbereich (90 × 90 Einheiten) folgt der Figur. Sterne und Sonne hängen an einer Gruppe, die mit der Kamera wandert, damit sie immer weit weg wirken.
 - **Figur:** Der Astronaut ist aus Grundformen gebaut, mit Lauf-Animation, Wippen beim Gehen und Blinzeln.
+- **Licht und Materialien (realistischer Look):** Der Renderer gibt in sRGB aus und nutzt die filmische Tonkurve ACES; alle Farben werden dafür von sRGB nach linear umgerechnet. Rakete, SSTO und Startplatz bestehen aus PBR-Materialien mit Rauheit und Metallanteil und spiegeln ein kleines gemaltes Umgebungsbild (PMREM), dazu kommt Himmelslicht (Hemisphere) statt flächigem Ambient.
+- **Planeten realistischer:** Runde Normalen statt Facetten, Polkappen über den Breitengrad, Wolken aus Rauschen (von der echten Sonne beleuchtet und langsam drehend), eine zweilagige Atmosphäre mit Vorwärtsstreuung und ein Wasser mit Glanzlicht und Fresnel-Aufhellung. Die Beleuchtung kommt weiterhin aus der echten Sonnenrichtung.
+- **Rakete und SSTO realistischer:** Rümpfe sind Drehteile mit gerundeten Übergängen, dazu Blech-Textur (Nähte, Nieten, Alterung), Triebwerksglocken, Zwischenstufe, RCS-Düsen, Luke mit Griff und Leiter, Decals („MP‑1“, „MP‑SSTO“), beim SSTO Cockpitkanzel, Deltaflügel mit Winglets, Triebwerksgondeln, Fahrwerk mit Rädern und Hitzekacheln. Die Maße bleiben gleich, damit Kamera, Kran, Kollision und Flugmodell unverändert passen.
+- **Physik bleibt arcade:** Schub, Tank und Landung sind bewusst einfach (kein Delta‑v, keine Massen); „realistisch“ ist hier die Optik, nicht die Bahnmechanik.
 
 ## Dateien
 
 ```
 .
-├── index.html           das ganze Spiel: Seite, HUD, Three.js-Code (rund 1 600 Zeilen)
+├── index.html           das ganze Spiel: Seite, HUD, Three.js-Code (rund 2 500 Zeilen)
 ├── vendor/              Three.js r128 (three.min.js aus npm three@0.128.0), Schrift Baloo 2
 ├── icons/benweltall.svg Favicon
 ├── scripts/to-games.sh  Kopie in die Spielesammlung ../games

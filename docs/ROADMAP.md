@@ -25,6 +25,23 @@ Noch in der einen Datei, um das Spielgefühl schnell zu testen.
 - Aussteigen an der Landestelle.
 - Vorher den Planetenbau beschleunigen (siehe Phase 3), sonst wird der Flug vom Boden in den Orbit ruckelig.
 
+## Phase 2c – Realistischere Optik von Planeten, Rakete und SSTO ✅
+
+Umgesetzt am 8. Dezember 2026. Der Auftrag war „realistischer“, bewusst **nur in der Grafik**: Flugmodell, Treibstoff und Landung bleiben arcade (kein Delta-v, keine Massen, keine Aerodynamik).
+
+| Bereich | Vorher | Jetzt |
+|---|---|---|
+| Farben | lineare Ausgabe, kein Tonemapping | sRGB-Ausgabe + ACES-Tonkurve, alle Farben von sRGB nach linear umgerechnet (Materialien, Figur, Planeten-Vertexfarben) |
+| Materialien | Lambert/Standard ohne Umgebung | PBR mit Rauheit/Metallanteil, kleines gemaltes Umgebungsbild über PMREM (Reflexe auf Metall und Glas), Himmelslicht statt Ambient |
+| Planeten | facettierte Kugel, Atmosphäre in einer Lage | weiche Normalen, Polkappen über den Breitengrad, Wolken aus Rauschen (von der echten Sonne beleuchtet, drehend), zweilagige Atmosphäre mit Vorwärtsstreuung |
+| Wasser | flache Farbe | Glanzlicht (Blinn-Phong im eigenen Sonnen-Shader) und Fresnel-Aufhellung, Lava und Eis ohne Reflex |
+| Rakete | Zylinder und Kegel aus Grundformen | Drehteile (Lathe) mit gerundeten Übergängen, Blechtextur mit Nähten und Nieten, Triebwerksglocke mit Pumpe und Leitungen, Zwischenstufe, RCS-Düsen, Luke mit Griff und Leiter, Decal „MP-1“, Flossen mit Beizung |
+| SSTO | Zylinder mit aufgesetzter Nase | runder Rumpf als Drehteil, Cockpitkanzel mit Rahmen, Deltaflügel mit Winglets, Triebwerksgondeln mit Düsen, Fahrwerk mit Rädern und Klappen, Hitzekacheln, Decal „MP-SSTO“ |
+
+Maße, Kollisionspunkte, Kameraanker, Türhöhe und Düsenpositionen wurden **nicht** verändert, damit Kran, Einsteigen, Landung und Autopilot unverändert funktionieren.
+
+Nächste sinnvolle Schritte in dieser Richtung: Schattenqualität nach Entfernung, Boden mit Normalen-Textur, Wolkenschatten, Nachthimmel mit Milchstraße, Umgebungsverdeckung (AO) an Fahrzeugen.
+
 ## Phase 3 – Umbau der Technik
 
 Spätestens vor dem zweiten Planeten. Der Aufbau orientiert sich an Oliversum.

@@ -186,6 +186,10 @@ function vnoise(x,y,z){
 function fbm(x,y,z){let s=0,a=.5,f=1;for(let i=0;i<6;i++){s+=a*vnoise(x*f+13.1,y*f+7.7,z*f+3.3);f*=2;a*=.5;}return s;}
 function randDir(r){r=r||rand;const z=r()*2-1,t=r()*Math.PI*2,q=Math.sqrt(1-z*z);return new V(q*Math.cos(t),z,q*Math.sin(t));}
 const set3=(o,r,g,b)=>{o[0]=r;o[1]=g;o[2]=b;};
+// sRGB → linear in Tabellenform: Farben aus den Planetenfarben sind „Bildschirmfarben“,
+// der Renderer rechnet in linearem Licht. So bleiben Millionen von Vertices schnell.
+const LINT=(()=>{const a=new Float32Array(1024);for(let i=0;i<1024;i++)a[i]=Math.pow(i/1023,2.2);return a;})();
+const linv=v=>LINT[v<=0?0:v>=1?1023:(v*1023)|0];
 
 // ---------- Planeten als Daten ----------
 // shape(n,d,pl): Höhe in „Planeteneinheiten“ aus dem Rauschen n; wird mit HS skaliert.
@@ -204,8 +208,18 @@ function heightAt(pl,d){const F=pl.FREQ;return pl.shape(fbm(d.x*F+pl.off.x,d.y*F
 const HOME=planet({name:'Mein Planet',seed:0,R:40*SIZES[sizeIdx],g:8.5,atm:1,atmH:320,sky:{color:0x5fa8ff,glow:0x6fb4ff},
   water:{color:0x2f86d6,opacity:.84},trees:.42,rocks:.06,kinds:['pine','pine','round'],
   leaf:[0x2f7d3a,0x3f9442,0x24672f,0x58a845],treeLo:.9,treeHi:5,
+  cloud:{color:0xffffff,opacity:.82,alt:.006,spin:.018},
   shape:n=>n*7+.5+Math.max(0,n-.18)*30,
-  color(h,j,o){if(h<-1.2)set3(o,.62,.55,.38);else if(h<.7)set3(o,.9+j,.81+j,.55);else if(h<4.2)set3(o,.33+j,.65+j,.27);else if(h<7.5)set3(o,.52+j,.48+j,.44+j);else set3(o,.95,.97,1);}});
+  // Farben wie auf der Erde: Meeresgrund, Strand, Wiese, Fels, Schnee – dazu Polkappen über den Breitengrad
+  color(h,j,o,lat){
+    if(h<-1.2)set3(o,.58,.52,.36);
+    else if(h<.7)set3(o,.88+j,.79+j,.55);
+    else if(h<4.2)set3(o,.30+j*.8,.58+j*.8,.24);
+    else if(h<7.5)set3(o,.46+j,.43+j,.39+j);
+    else set3(o,.92,.94,.98);
+    const ice=lat?Math.max(0,Math.min(1,(lat-.74)/.16)):0;
+    o[0]+=(.86-o[0])*ice;o[1]+=(.90-o[1])*ice;o[2]+=(.97-o[2])*ice;
+  }});
 
 const MOON_CRATERS=(()=>{const r=mulberry(42),a=[];for(let i=0;i<34;i++)a.push({d:randDir(r),rad:.05+r()*.22,depth:1.5+r()*3});return a;})();
 planet({name:'Mondkrümel',seed:3,g:.8,size:1/3,amp:1.2,rocks:.12,kinds:[],rock:0x9a9a9f,
@@ -213,25 +227,30 @@ planet({name:'Mondkrümel',seed:3,g:.8,size:1/3,amp:1.2,rocks:.12,kinds:[],rock:
   color(h,j,o){const k=h<-1.5?.4:h<1?.55:.66;set3(o,k+j,k+j,k+.02+j);}});
 
 planet({name:'Glutball',seed:5,g:6,atm:.6,atmH:220,water:{color:0xff6a1a,lava:true},rocks:.1,kinds:[],rock:0x2a2422,
+  cloud:{color:0x6a5750,opacity:.5,alt:.012,spin:.03},
   shape:n=>n*8+.4+Math.max(0,n-.15)*26,
   color(h,j,o){if(h<.5)set3(o,.45+j,.14,.05);else if(h<3)set3(o,.16+j,.14+j,.14);else if(h<7)set3(o,.3+j,.26+j,.24);else set3(o,.55+j,.5+j,.48+j);}});
 
 planet({name:'Sandkorn',seed:8,g:7,atm:.7,atmH:260,trees:.12,rocks:.05,kinds:['cactus'],leaf:[0x3c9a4a,0x4fae52],rock:0xa8714a,treeLo:2,treeHi:9,
+  cloud:{color:0xe8cda6,opacity:.42,alt:.014,spin:.012},
   shape(n,d,pl){const F=pl.FREQ*6;return n*4+3+(1-Math.abs(vnoise(d.x*F,d.y*F,d.z*F)))*2.2;},
   color(h,j,o){if(h<7)set3(o,.93+j*.5,.78+j*.5,.5);else if(h<9)set3(o,.82+j,.6+j,.38);else set3(o,.7+j,.42+j,.28);}});
 
 planet({name:'Eisperle',seed:11,g:6.5,atm:.5,atmH:220,water:{color:0xbfe6ff,frozen:true},trees:.1,rocks:.04,kinds:['crystal'],
   leaf:[0x9fe8ff,0xc8f4ff,0x7fd0ff,0xe0c8ff],rock:0x8fa3bf,treeLo:.3,treeHi:7,
+  cloud:{color:0xf2f9ff,opacity:.45,alt:.008,spin:.008},
   shape:n=>n*6+.6+Math.max(0,n-.1)*14,
   color(h,j,o){if(h<0)set3(o,.75,.88,.98);else if(h<3)set3(o,.93+j*.5,.96,1);else if(h<8)set3(o,.55+j,.62+j,.74+j);else set3(o,.97,.98,1);}});
 
 planet({name:'Lilawelt',seed:13,g:8,atm:1.2,atmH:300,water:{color:0x2fd6c0,opacity:.8},trees:.4,rocks:.04,kinds:['round','pine','round'],
   leaf:[0xff6fd8,0x40e0d0,0xffb347,0xb36bff],trunk:0x5a2a6a,rock:0x6b4a8a,treeLo:.9,treeHi:6,
+  cloud:{color:0xffd9f4,opacity:.62,alt:.007,spin:.02},
   shape:n=>n*7+.8+Math.max(0,n-.1)*34,
   color(h,j,o){if(h<-1)set3(o,.5,.35,.55);else if(h<.8)set3(o,.97,.8+j,.86);else if(h<4.5)set3(o,.55+j,.3+j,.7);else if(h<9)set3(o,.4+j,.22+j,.5+j);else set3(o,.9,.8,.98);}});
 
 planet({name:'Ozeana',seed:17,g:9,atm:1.1,atmH:300,water:{color:0x1f6fd6,opacity:.86},trees:.38,rocks:.03,kinds:['palm'],
   leaf:[0x3fae4a,0x58c845,0x2f8f3a],trunk:0x8a6238,treeLo:.6,treeHi:4,
+  cloud:{color:0xffffff,opacity:.78,alt:.006,spin:.022},
   shape:n=>n*7-2.4+Math.max(0,n-.2)*22,
   color(h,j,o){if(h<-1.2)set3(o,.62,.58,.45);else if(h<.6)set3(o,.96,.9+j,.64);else if(h<4)set3(o,.35+j,.7+j,.3);else if(h<8)set3(o,.5+j,.47+j,.42);else set3(o,.95,.97,1);}});
 
@@ -283,12 +302,47 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Realistische Farben: sRGB-Ausgabe und filmische Tonkurve (ACES) statt hartem Abschneiden.
+// Dadurch bekommen Weißlack, Metall und Sonnenlicht weiche Übergänge wie auf einem Foto.
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x03040a);
 scene.fog = new THREE.FogExp2(0x5fa8ff, 0);   // Dunst in der Atmosphäre, Dichte kommt aus updateSky()
 const cam = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 3e8);
 
+// Umgebungsbild für Metall und Glas: ein kleiner gemalter Himmel, per PMREM weichgefiltert.
+// Ohne so ein Bild sähen Metallteile und Cockpitglas schwarz aus (es gibt ja keine echten Reflexionen).
+function makeEnvMap(){
+  try{
+    const c=document.createElement('canvas');c.width=512;c.height=256;
+    const x=c.getContext('2d');
+    const g=x.createLinearGradient(0,0,0,256);
+    g.addColorStop(0,'#070d1e');g.addColorStop(.36,'#2f6aa8');g.addColorStop(.48,'#a8c8ea');
+    g.addColorStop(.52,'#7a8474');g.addColorStop(.75,'#2b3026');g.addColorStop(1,'#11140e');
+    x.fillStyle=g;x.fillRect(0,0,512,256);
+    const sx=352,sy=54,rg=x.createRadialGradient(sx,sy,0,sx,sy,130);
+    rg.addColorStop(0,'rgba(255,253,244,1)');rg.addColorStop(.1,'rgba(255,242,210,.95)');
+    rg.addColorStop(.34,'rgba(255,214,150,.32)');rg.addColorStop(1,'rgba(255,200,120,0)');
+    x.fillStyle=rg;x.fillRect(0,0,512,256);
+    for(let i=0;i<26;i++){                      // Wolkenbänder für interessantere Reflexe
+      const y=46+Math.random()*130,w=60+Math.random()*170,h=5+Math.random()*14;
+      x.fillStyle='rgba(255,255,255,'+(.05+Math.random()*.1)+')';
+      x.beginPath();x.ellipse(Math.random()*512,y,w,h,0,0,Math.PI*2);x.fill();
+    }
+    const tex=new THREE.CanvasTexture(c);
+    tex.mapping=THREE.EquirectangularReflectionMapping;
+    tex.encoding=THREE.sRGBEncoding;
+    const pm=new THREE.PMREMGenerator(renderer);
+    const env=pm.fromEquirectangular(tex).texture;
+    pm.dispose();tex.dispose();
+    return env;
+  }catch(e){return null;}
+}
+const ENV=makeEnvMap();
+if(ENV)scene.environment=ENV;
 // Sonne: sehr weit weg, deshalb ein gerichtetes Licht. Der Schattenbereich folgt dem, was man steuert.
 const sun = new THREE.DirectionalLight(0xfff2dc, 1.45);
 sun.castShadow = true;
@@ -296,7 +350,9 @@ sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:1,far:400});
 sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06;
 scene.add(sun, sun.target);
-scene.add(new THREE.AmbientLight(0x22305a, 0.18));
+// Himmelslicht statt flächigem Ambient: oben bläulich (Himmel), unten grünlich (Boden) – wirkt wie Tageslicht
+scene.add(new THREE.AmbientLight(0x22305a, 0.10));
+scene.add(new THREE.HemisphereLight(0xbcd6ff, 0x2d3428, 0.38));
 
 // Himmel (Sterne + Sonne) wandert mit der Kamera, damit er immer hinter allen Planeten liegt
 const sky = new THREE.Group(); scene.add(sky);
@@ -379,6 +435,10 @@ function makeHero(){
   const lampH=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.12,10),orange);lampH.position.set(.38,.42,.3);lampH.rotation.x=Math.PI/2;helmet.add(lampH);
   helmet.visible=false;
   g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  // Farben der Figur ebenfalls nach linear (sRGB-Ausgabe des Renderers)
+  const seen=new Set();
+  g.traverse(o=>{const m=o.material;if(!m||seen.has(m))return;seen.add(m);
+    if(m.color)m.color.convertSRGBToLinear();if(m.emissive)m.emissive.convertSRGBToLinear();});
   scene.add(g);
   return {g,body,legs,arms,head,eyes,helmet};
 }
@@ -478,12 +538,50 @@ const GRAV=8.5, CRASH=12, TURN=1.3;
 const padGroup=new THREE.Group(); scene.add(padGroup);
 const padDir=new V(1,0,0), padX=new V(), padY=new V(), padZ=new V();
 let padH=0;
-// leichtes Eigenleuchten, damit Rakete und Kran auch auf der Schattenseite gut zu sehen sind
-const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.6,emissive:new THREE.Color(c).multiplyScalar(.22)},o||{}));
-const M={white:mat(0xf3f5fa,{roughness:.45}),red:mat(0xe8413c,{roughness:.5}),grey:mat(0x8a94a8,{roughness:.4,metalness:.4}),
-  dark:mat(0x2a2f3a,{roughness:.5,metalness:.5}),steel:mat(0xffc23a,{roughness:.55}),concrete:mat(0x9ba1ab,{roughness:.9}),
-  stripe:mat(0xffd84a,{roughness:.7}),glass:mat(0x7fd0ff,{emissive:0x2a7ad8,emissiveIntensity:.9,roughness:.15}),
+// ---------- Materialien ----------
+// PBR: Farbe + Rauheit + Metallanteil. Mit dem Umgebungsbild (ENV) reflektieren Metall und Glas glaubwürdig.
+// Farben werden von sRGB (wie im Code notiert) nach linear umgerechnet – der Renderer gibt sie später
+// wieder als sRGB aus. Nur so stimmen Helligkeit und Sättigung mit der Zeichnung überein.
+const linC=c=>new THREE.Color(c).convertSRGBToLinear();
+const mat=(c,o)=>{const s=Object.assign({color:linC(c),roughness:.6,metalness:0,envMapIntensity:1},o||{});
+  if(o&&o.emissive!==undefined)s.emissive=linC(o.emissive);
+  return new THREE.MeshStandardMaterial(s);};
+// Platten-Textur für Tanks und Rumpf: Bleche, Schweissnähte, Nieten, ein paar Alterungsspuren
+const hullTex=(()=>{
+  const c=document.createElement('canvas');c.width=512;c.height=512;const x=c.getContext('2d');
+  x.fillStyle='#e9ecf2';x.fillRect(0,0,512,512);
+  for(let i=0;i<1400;i++){                              // feiner Schmutz und Flecken
+    x.fillStyle='rgba(150,160,175,'+(Math.random()*.05)+')';
+    x.beginPath();x.arc(Math.random()*512,Math.random()*512,.5+Math.random()*3,0,7);x.fill();
+  }
+  x.strokeStyle='rgba(112,124,142,.55)';x.lineWidth=1.6;
+  for(let i=1;i<6;i++){const p=i*512/6;x.beginPath();x.moveTo(p,0);x.lineTo(p,512);x.stroke();}
+  for(const y of [96,214,332,448]){x.beginPath();x.moveTo(0,y);x.lineTo(512,y);x.stroke();}
+  x.fillStyle='rgba(104,116,134,.5)';                    // Nietenreihen
+  for(let i=1;i<6;i++){const p=i*512/6;for(let y=10;y<512;y+=16){x.beginPath();x.arc(p,y,1.5,0,7);x.fill();}}
+  x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=1;    // Glanzkanten
+  for(let i=1;i<6;i++){const p=i*512/6-1;x.beginPath();x.moveTo(p,0);x.lineTo(p,512);x.stroke();}
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.encoding=THREE.sRGBEncoding;
+  return t;
+})();
+const M={
+  white: mat(0xeef1f6,{roughness:.4,metalness:.05,emissive:0x0a0e15}),               // Weißlack
+  hull:  mat(0xe9edf3,{roughness:.42,metalness:.06,map:hullTex,emissive:0x0a0e15}), // Tanks/Rumpf mit Blechen
+  red:   mat(0xc8392f,{roughness:.45,metalness:.08,emissive:0x160504}),
+  grey:  mat(0x9aa3b2,{roughness:.3,metalness:.9}),                  // Alu/Stahl
+  dark:  mat(0x20242c,{roughness:.42,metalness:.75}),
+  black: mat(0x121418,{roughness:.55,metalness:.35}),
+  steel: mat(0xc59a2c,{roughness:.4,metalness:.8}),                  // gelbe Streben am Kran
+  concrete: mat(0x9ba1ab,{roughness:.95,metalness:0}),
+  stripe:mat(0xe8b93a,{roughness:.55,metalness:.15}),
+  bell:  mat(0x8e8a7c,{roughness:.3,metalness:.95,envMapIntensity:1.3}),   // Triebwerksglocke
+  copper:mat(0xb06a3c,{roughness:.32,metalness:.95}),
+  heat:  mat(0x2b2723,{roughness:.85,metalness:.25}),                // Hitzeschild
+  glass: mat(0xa8d2ee,{roughness:.06,metalness:.15,transparent:true,opacity:.5,
+          envMapIntensity:2.4,emissive:0x123048,emissiveIntensity:.9}),
   beacon:new THREE.MeshBasicMaterial({color:0xff3030})};
+const bellMat=M.bell.clone();bellMat.side=THREE.DoubleSide;   // Glocke von innen und aussen sichtbar
 function box(w,h,d,m,x,y,z,parent){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
 
 // Startplatz: Betonscheibe mit Sockel bis tief in den Boden
@@ -524,6 +622,18 @@ let beacon;
 
 // Zwei Stufen wie in KSP: unten die große Stufe 1 mit Flossen, oben Stufe 2 mit Fenster, Tür und kleinem Triebwerk
 const SEP_Y=4.2, S2_BASE=3.7;
+// Körper aus Profillinien: [[Radius, Höhe], …] – rund statt facettiert
+function lathe(pts,seg){return new THREE.LatheGeometry(pts.map(q=>new THREE.Vector2(Math.max(.002,q[0]),q[1])),seg||40);}
+// Beschriftung als Decal (wird wie Farbe beleuchtet)
+function decal(text,w,h){
+  const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');
+  x.clearRect(0,0,256,64);
+  x.fillStyle='#2a3342';x.font='bold 36px "Baloo 2", system-ui, sans-serif';
+  x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,34);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;
+  const m=new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.55,metalness:.05,depthWrite:false});
+  return new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);
+}
 function flameGroup(r,len){
   const flame=new THREE.Group();
   const fo=new THREE.Mesh(new THREE.ConeGeometry(.62*r,3.4*len,20,1,true),new THREE.MeshBasicMaterial({color:0x6a7dff,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
@@ -536,38 +646,75 @@ function flameGroup(r,len){
 function makeRocket(){
   const g=new THREE.Group(), s1=new THREE.Group(), s2=new THREE.Group();g.add(s1,s2);
   const add=(p,geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o;};
-  // Stufe 1
-  add(s1,new THREE.CylinderGeometry(1.12,1.15,SEP_Y-1.4,32),M.white,0,(SEP_Y+1.4)/2,0);
-  add(s1,new THREE.CylinderGeometry(1.14,1.17,.45,32),M.red,0,2.0,0);
-  add(s1,new THREE.CylinderGeometry(1.15,1.15,.18,32),M.dark,0,SEP_Y-.09,0);
-  add(s1,new THREE.CylinderGeometry(.8,1.0,.9,24),M.grey,0,.95,0);
-  add(s1,new THREE.CylinderGeometry(.5,.82,.55,24,1,true),M.dark,0,.3,0);
-  // Flossen, sie sind zugleich die Standbeine
+  const ringP=(p,rr,tube,y,m,seg)=>{const o=new THREE.Mesh(new THREE.TorusGeometry(rr,tube,8,seg||40),m);o.rotation.x=Math.PI/2;o.position.y=y;o.castShadow=true;p.add(o);return o;};
+
+  // ---------- Stufe 1: großer Tank, Triebwerk mit Glocke, Flossen als Standfüße ----------
+  // Tank von 0.95 bis 4.2, unten und oben gerundet, mit Blechen, Schweissnähten und rotem Ring
+  add(s1,lathe([[.001,.95],[1.0,.95],[1.08,1.06],[1.13,1.35],[1.14,3.75],[1.11,4.02],[1.0,4.16],[.001,4.2]],44),M.hull,0,0,0);
+  add(s1,new THREE.CylinderGeometry(1.02,1.02,.16,32),M.heat,0,.99,0);          // Motorspant
+  ringP(s1,1.145,.035,1.9,M.dark);ringP(s1,1.145,.035,3.05,M.dark);
+  ringP(s1,1.15,.05,3.62,M.red);                                               // roter Ring
+  ringP(s1,1.12,.04,4.13,M.dark);                                              // Trennring oben
+  add(s1,new THREE.BoxGeometry(.1,2.5,.14),M.dark,1.1,2.5,0);                   // Kabelkanal
+  add(s1,new THREE.CylinderGeometry(.07,.07,.5,10),M.copper,-.75,1.15,.75).rotation.z=.25;
+  // Triebwerk: Glocke, Pumpe, Kardan, Leitungen
+  add(s1,lathe([[.34,.98],[.38,.76],[.46,.53],[.56,.3],[.64,.12],[.66,.02]],30),bellMat,0,0,0);
+  add(s1,new THREE.CylinderGeometry(.66,.62,.06,30),M.dark,0,.02,0);            // Düsenrand
+  add(s1,new THREE.CylinderGeometry(.42,.5,.34,24),M.grey,0,1.14,0);            // Pumpe
+  add(s1,new THREE.SphereGeometry(.24,16,12),M.dark,0,.95,0);                   // Kardan
+  for(const a of [.6,2.5,4.2])add(s1,new THREE.CylinderGeometry(.045,.045,.5,8),M.copper,Math.cos(a)*.42,1.2,Math.sin(a)*.42);
+  // Flossen (zugleich Standbeine), mit farbiger Spitze und Fuß
   const sh=new THREE.Shape();
-  sh.moveTo(.95,3.6);sh.lineTo(2.35,.7);sh.lineTo(2.35,0);sh.lineTo(1.85,0);sh.lineTo(.95,1.2);sh.lineTo(.95,3.6);
-  const fg=new THREE.ExtrudeGeometry(sh,{depth:.16,bevelEnabled:false});fg.translate(0,0,-.08);
-  for(let i=0;i<4;i++){const f=new THREE.Mesh(fg,M.red);f.rotation.y=Math.PI/4+i*Math.PI/2;f.castShadow=true;s1.add(f);}
+  sh.moveTo(.95,1.75);sh.lineTo(2.05,.35);sh.lineTo(2.05,0);sh.lineTo(1.7,0);sh.lineTo(.95,.9);sh.lineTo(.95,1.75);
+  const fg=new THREE.ExtrudeGeometry(sh,{depth:.12,bevelEnabled:true,bevelSize:.02,bevelThickness:.02,bevelSegments:1});
+  fg.translate(0,0,-.06);
+  for(let i=0;i<4;i++){
+    const grp=new THREE.Group();grp.rotation.y=Math.PI/4+i*Math.PI/2;s1.add(grp);
+    const f=new THREE.Mesh(fg,M.white);f.castShadow=f.receiveShadow=true;grp.add(f);
+    const tip=new THREE.Mesh(new THREE.BoxGeometry(.1,.55,.14),M.red);tip.position.set(2.02,.3,0);tip.castShadow=true;grp.add(tip);
+    const foot=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,.06,12),M.dark);foot.position.set(1.85,.03,0);grp.add(foot);
+  }
+  const dc=decal('MP-1',.9,.24);dc.position.set(0,2.6,-1.14);dc.rotation.y=Math.PI;s1.add(dc);
   const flame=flameGroup(1,1);flame.position.y=.05;s1.add(flame);
-  // Stufe 2
-  add(s2,new THREE.CylinderGeometry(1.1,1.12,7.0-SEP_Y,32),M.white,0,(7.0+SEP_Y)/2,0);
-  add(s2,new THREE.CylinderGeometry(1.12,1.12,.3,32),M.red,0,6.75,0);
-  add(s2,new THREE.ConeGeometry(1.1,2.3,32),M.red,0,8.15,0);
-  add(s2,new THREE.SphereGeometry(.16,12,8),M.grey,0,9.3,0);
-  // Fenster (zur Kamera hin) und Tür (zum Kran hin)
-  add(s2,new THREE.TorusGeometry(.45,.1,10,28),M.grey,0,5.3,-1.08);
-  const glass=add(s2,new THREE.CircleGeometry(.45,28),M.glass,0,5.3,-1.1);glass.rotation.y=Math.PI;
-  add(s2,new THREE.BoxGeometry(.1,1.5,.95),M.grey,-1.1,DOOR_Y+.75,0);
-  add(s2,new THREE.SphereGeometry(.07,8,6),M.dark,-1.17,DOOR_Y+.75,.3);
-  // kleines Triebwerk (steckt bis zur Trennung in Stufe 1)
-  add(s2,new THREE.CylinderGeometry(.42,.62,.5,20,1,true),M.dark,0,SEP_Y-.2,0);
+  // ---------- Stufe 2: kleines Triebwerk, Tank mit Fenster und Tür, Kapselspitze ----------
+  add(s2,lathe([[.24,4.2],[.28,4.0],[.36,3.84],[.44,3.72]],26),bellMat,0,0,0);   // Triebwerk (bis zur Trennung versteckt)
+  add(s2,lathe([[.001,4.2],[1.02,4.2],[1.08,4.34],[1.1,6.5],[1.07,6.66],[.001,6.7]],40),M.hull,0,0,0);
+  add(s2,new THREE.CylinderGeometry(.98,.98,.13,28),M.heat,0,4.24,0);
+  ringP(s2,1.11,.03,4.9,M.dark);ringP(s2,1.11,.045,6.58,M.red);
+  add(s2,new THREE.BoxGeometry(.09,1.9,.12),M.dark,1.07,5.4,0);
+  // Kapselspitze: Ogive mit Antenne
+  add(s2,lathe([[.001,6.7],[1.06,6.7],[1.02,6.95],[.94,7.6],[.78,8.2],[.54,8.72],[.28,9.1],[.002,9.24]],40),M.white,0,0,0);
+  add(s2,new THREE.CylinderGeometry(1.07,1.07,.12,32),M.red,0,6.76,0);
+  add(s2,new THREE.CylinderGeometry(.02,.02,.42,6),M.grey,0,9.3,0);
+  add(s2,new THREE.SphereGeometry(.05,10,8),M.red,0,9.5,0);
+  // Fenster (zur Kamera, -Z) mit Rahmen, Glas und dunklem Innenraum
+  add(s2,new THREE.CircleGeometry(.44,28),M.black,0,5.3,-1.075).rotation.y=Math.PI;
+  add(s2,new THREE.CircleGeometry(.4,28),M.glass,0,5.3,-1.1).rotation.y=Math.PI;
+  add(s2,new THREE.TorusGeometry(.44,.06,8,30),M.grey,0,5.3,-1.1);
+  add(s2,new THREE.TorusGeometry(.5,.02,6,30),M.dark,0,5.3,-1.09);
+  // Tür (zum Kran, -X) mit Griff, Scharnieren und Leiter
+  add(s2,new THREE.BoxGeometry(.07,1.2,.86),M.grey,-1.08,DOOR_Y+.05,0);
+  add(s2,new THREE.BoxGeometry(.1,.16,.14),M.dark,-1.13,DOOR_Y+.05,.3);
+  for(const yy of [DOOR_Y+.55,DOOR_Y-.5])add(s2,new THREE.BoxGeometry(.05,.12,.14),M.dark,-1.1,yy,-.34);
+  for(let i=0;i<5;i++)add(s2,new THREE.BoxGeometry(.05,.05,.5),M.grey,-1.06,DOOR_Y-1.0+i*.3,0);
+  // Steuerdüsen (RCS) am Tank
+  for(const a of [.9,2.4,4.0,5.5]){
+    const cx=Math.cos(a)*1.02,cz=Math.sin(a)*1.02;
+    const b=add(s2,new THREE.BoxGeometry(.18,.28,.16),M.white,cx,4.7,cz);b.rotation.y=-a;
+    for(const s of [-1,0,1]){const n=add(s2,new THREE.ConeGeometry(.03,.09,6),M.dark,cx*1.06,4.7+s*.06,cz*1.06);n.rotation.z=Math.PI/2;n.rotation.y=-a;}
+  }
   // Landebeine: klappen erst nach der Trennung aus
   const legs=new THREE.Group();s2.add(legs);
   for(let i=0;i<3;i++){
-    const a=i*Math.PI*2/3+Math.PI/6, ca=Math.cos(a), sa=Math.sin(a);
-    const top=new V(ca*1.05,S2_BASE+1.35,sa*1.05), ft=new V(ca*1.6,S2_BASE+.1,sa*1.6), d=top.clone().sub(ft);
-    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,d.length(),8),M.grey);
+    const a=i*Math.PI*2/3+Math.PI/6,ca=Math.cos(a),sa=Math.sin(a);
+    const hinge=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.16,8),M.grey);
+    hinge.rotation.z=Math.PI/2;hinge.position.set(ca*1.05,S2_BASE+1.35,sa*1.05);legs.add(hinge);
+    const top=new V(ca*1.05,S2_BASE+1.3,sa*1.05), ft=new V(ca*1.62,S2_BASE+.12,sa*1.62), d=top.clone().sub(ft);
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.06,.05,d.length(),8),M.grey);
     leg.position.copy(top).add(ft).multiplyScalar(.5);leg.quaternion.setFromUnitVectors(UP,d.normalize());leg.castShadow=true;legs.add(leg);
-    const foot=new THREE.Mesh(new THREE.CylinderGeometry(.22,.26,.1,12),M.dark);foot.position.set(ca*1.6,S2_BASE+.05,sa*1.6);legs.add(foot);
+    const piston=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,d.length()*.45,6),M.copper);
+    piston.position.copy(top).lerp(ft,.3);piston.quaternion.copy(leg.quaternion);legs.add(piston);
+    const foot=new THREE.Mesh(new THREE.CylinderGeometry(.2,.24,.09,14),M.dark);foot.position.copy(ft);foot.castShadow=true;legs.add(foot);
   }
   legs.visible=false;
   const flame2=flameGroup(.62,.7);flame2.position.y=SEP_Y-.45;s2.add(flame2);
@@ -583,16 +730,25 @@ const rocket=makeRocket();
 // Planetenkugeln werden vom echten Ort der Sonne aus beleuchtet, damit jeder Planet auf der richtigen Seite hell ist
 // (das gerichtete Licht passt nur in der Nähe dessen, was man steuert). Farben wie beim normalen Licht.
 const sunPosU={value:sunPos};
-function sunLight(sh){
+// Beleuchtung aus der echten Sonnenrichtung. spec>0 legt ein Glanzlicht dazu (Wasser, Eis),
+// das zusammen mit der Fresnel-Aufhellung den Eindruck einer spiegelnden Oberfläche macht.
+function sunLight(sh,spec){
   sh.uniforms.uSunPos=sunPosU;
   sh.vertexShader='varying vec3 vSunW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSunW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  const glint=spec>0?
+    'vec3 sd=normalize(uSunPos-vSunW);vec3 vd=normalize(cameraPosition-vSunW);vec3 hv=normalize(sd+vd);\n'+
+    'float nh=max(dot(sn,hv),0.0);\n'+
+    'float sp=(pow(nh,240.0)*1.8+pow(nh,28.0)*0.22)*'+spec.toFixed(2)+';\n'+
+    'float fres=pow(1.0-max(dot(sn,vd),0.0),3.5);\n'+
+    'outgoingLight+=vec3(0.95,0.97,1.0)*sp*sl+vec3(0.035,0.10,0.17)*fres*sl;\n':'';
   sh.fragmentShader='uniform vec3 uSunPos;\nvarying vec3 vSunW;\n'+sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
     '{vec3 sn=normalize(cross(dFdx(vSunW),dFdy(vSunW)));float sl=max(dot(sn,normalize(uSunPos-vSunW)),0.0);\n'+
-    'outgoingLight=diffuseColor.rgb*(vec3(0.024,0.034,0.064)+sl*vec3(1.45,1.373,1.248))+totalEmissiveRadiance;}\n'+
-    'gl_FragColor = vec4( outgoingLight, diffuseColor.a );');
+    'outgoingLight=diffuseColor.rgb*(vec3(0.020,0.028,0.052)+sl*vec3(1.45,1.373,1.248))+totalEmissiveRadiance;\n'+glint+
+    '}\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );');
 }
+// Boden: weiche Normalen (kein Facettenmuster) – die Kugel sieht aus wie ein Planet, nicht wie ein Papierball
 function makeGroundMat(pl){
-  const m=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true});
+  const m=new THREE.MeshLambertMaterial({vertexColors:true});
   pl.sinkU={c:{value:new V()},r:{value:0},d:{value:0}};
   m.onBeforeCompile=sh=>{
     sh.uniforms.uSinkC=pl.sinkU.c;sh.uniforms.uSinkR=pl.sinkU.r;sh.uniforms.uSinkD=pl.sinkU.d;
@@ -602,10 +758,12 @@ function makeGroundMat(pl){
   };
   return m;
 }
-// Blauer Schimmer um den Planeten, von außen gesehen (eigener Shader, darum die logdepthbuf-Bausteine)
-function makeShell(pl){
+// Lufthülle: innen ein schmaler heller Saum, außen ein weicher Dunst.
+// Sie leuchtet zur Sonnenseite hin und streut das Licht nach vorn (wie eine echte Atmosphäre am Rand).
+function makeShell(pl,scale,power,gain){
   const m=new THREE.ShaderMaterial({
-    uniforms:{uColor:{value:new THREE.Color(pl.sky.glow)},uSun:{value:SUN.clone()},uAlpha:{value:1}},
+    uniforms:{uColor:{value:new THREE.Color(pl.sky.glow)},uSun:{value:SUN.clone()},uAlpha:{value:1},
+      uPow:{value:power},uGain:{value:gain}},
     vertexShader:`varying vec3 vN;
 varying vec3 vW;
 #include <common>
@@ -619,6 +777,8 @@ void main(){
     fragmentShader:`uniform vec3 uColor;
 uniform vec3 uSun;
 uniform float uAlpha;
+uniform float uPow;
+uniform float uGain;
 varying vec3 vN;
 varying vec3 vW;
 #include <common>
@@ -626,24 +786,62 @@ varying vec3 vW;
 void main(){
 #include <logdepthbuf_fragment>
   vec3 v=normalize(cameraPosition-vW);
-  float f=pow(1.0-abs(dot(v,vN)),1.4);
-  float lit=clamp(dot(-vN,uSun)*0.9+0.45,0.15,1.0);
-  gl_FragColor=vec4(uColor*1.4,min(1.0,f*lit*uAlpha*2.2));
+  float f=pow(1.0-abs(dot(v,vN)),uPow);
+  float sun=dot(-vN,uSun);
+  float lit=clamp(sun*1.05+0.10,0.0,1.0);
+  float fw=pow(max(dot(v,uSun),0.0),3.0);          // Vorwärtsstreuung: Blick zur Sonne = heller Rand
+  gl_FragColor=vec4(uColor*(1.0+fw*0.7),min(1.0,f*(lit+fw*0.55)*uAlpha*uGain));
 }`,
     side:THREE.BackSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
-  return new THREE.Mesh(new THREE.SphereGeometry(pl.R*1.06,96,64),m);
+  return new THREE.Mesh(new THREE.SphereGeometry(pl.R*scale,96,64),m);
 }
 function waterMat(w,pl){
-  const m=w.lava?new THREE.MeshLambertMaterial({color:w.color,emissive:0xff3a00,emissiveIntensity:.85})
-    :w.frozen?new THREE.MeshLambertMaterial({color:w.color})
-    :new THREE.MeshPhongMaterial({color:w.color,transparent:true,opacity:w.opacity||.84,shininess:80,specular:0x5a7a99});
+  const m=w.lava?new THREE.MeshLambertMaterial({color:linC(w.color),emissive:linC(0xff3a00),emissiveIntensity:.9})
+    :w.frozen?new THREE.MeshLambertMaterial({color:linC(w.color),envMapIntensity:.4})
+    :new THREE.MeshPhongMaterial({color:linC(w.color),transparent:true,opacity:w.opacity||.82,shininess:90,specular:linC(0x8fb4d8)});
   m.onBeforeCompile=sh=>{
     sh.uniforms.uSinkC=pl.sinkU.c;sh.uniforms.uSinkR=pl.sinkU.r;sh.uniforms.uSinkD=pl.sinkU.d;
     sh.vertexShader='uniform vec3 uSinkC;\nuniform float uSinkR;\nuniform float uSinkD;\n'+sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nif(uSinkR>0.0){float dd=distance(normalize(position)*length(uSinkC),uSinkC);transformed-=normalize(position)*uSinkD*(1.0-smoothstep(uSinkR*0.8,uSinkR*0.985,dd));}');
-    sunLight(sh);
+    sunLight(sh,w.lava?0:w.frozen?.35:1);          // Wasser spiegelt, Lava und Eis nicht
   };
   return m;
+}
+// Wolken: weiche, halbdurchsichtige Hülle aus Rauschen, von der echten Sonne beleuchtet
+const cloudTexCache=new Map();
+function cloudTex(seed){
+  if(cloudTexCache.has(seed))return cloudTexCache.get(seed);
+  const W=256,H=128,c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d'),img=x.createImageData(W,H),r=mulberry(seed*13+7);
+  const off=randDir(r).multiplyScalar(9);
+  for(let y=0;y<H;y++){
+    const lat=(y/(H-1))*Math.PI-Math.PI/2,cl=Math.cos(lat),sl=Math.sin(lat);
+    for(let u=0;u<W;u++){
+      const lon=(u/W)*Math.PI*2;
+      const px=cl*Math.cos(lon),py=sl,pz=cl*Math.sin(lon);
+      let n=0,a=.5,f=3.0;                    // Wolkenballen in mehreren Größen
+      for(let k=0;k<4;k++){n+=a*vnoise(px*f+off.x*k,py*f*.6+off.y,pz*f+off.z);f*=2;a*=.5;}
+      n=(n+.35)/.7;
+      const band=.55+.45*Math.cos(lat*3.1);  // Wolkenbänder, Pole ruhiger
+      const d=(n*band-.52)*3.0;
+      const i=(y*W+u)*4;
+      img.data[i]=255;img.data[i+1]=255;img.data[i+2]=255;
+      img.data[i+3]=Math.max(0,Math.min(1,d))*235;
+    }
+  }
+  x.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=4;
+  cloudTexCache.set(seed,t);
+  return t;
+}
+function makeClouds(pl){
+  const m=new THREE.MeshLambertMaterial({map:cloudTex(pl.seed||1),transparent:true,depthWrite:false,
+    opacity:pl.cloud.opacity,color:new THREE.Color(pl.cloud.color)});
+  m.onBeforeCompile=sh=>{sunLight(sh,.4);};
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(pl.R*(1.012+pl.cloud.alt),96,64),m);
+  mesh.rotation.y=pl.seed*.7;
+  return mesh;
 }
 // In den Detailstufen wird Wasser (und Lava, Eis) als flache Fläche auf Höhe 0 gleich mitgebaut
 function wetAt(pl,h){return pl.water&&h<0;}
@@ -659,8 +857,8 @@ function buildCoarse(pl){
     v.fromBufferAttribute(pos,i).normalize();
     const h=heightAt(pl,v);
     pos.setXYZ(i,v.x*(pl.R+h),v.y*(pl.R+h),v.z*(pl.R+h));
-    pl.color(h/pl.HS,hash(Math.floor(v.x*4e3),Math.floor(v.y*4e3),Math.floor(v.z*4e3))*.08,o);
-    cols[i*3]=o[0];cols[i*3+1]=o[1];cols[i*3+2]=o[2];
+    pl.color(h/pl.HS,hash(Math.floor(v.x*4e3),Math.floor(v.y*4e3),Math.floor(v.z*4e3))*.08,o,Math.abs(v.y));
+    cols[i*3]=linv(o[0]);cols[i*3+1]=linv(o[1]);cols[i*3+2]=linv(o[2]);
   }
   geo.setAttribute('color',new THREE.BufferAttribute(cols,3));
   geo.computeVertexNormals();
@@ -671,7 +869,12 @@ function buildCoarse(pl){
     const w=new THREE.Mesh(new THREE.SphereGeometry(pl.R,seg,Math.round(seg*.62)),waterMat(pl.water,pl));
     w.receiveShadow=true;pl.group.add(w);
   }
-  if(pl.sky){pl.shell=makeShell(pl);pl.group.add(pl.shell);}
+  if(pl.cloud){pl.cloudMesh=makeClouds(pl);pl.group.add(pl.cloudMesh);}
+  if(pl.sky){
+    pl.shell=makeShell(pl,1.055,1.7,1.35);pl.group.add(pl.shell);          // weicher Dunst außen
+    pl.shellIn=makeShell(pl,1.018,3.2,.85);pl.group.add(pl.shellIn);       // heller Saum am Rand
+    pl.shellIn.material.uniforms.uSun=pl.shell.material.uniforms.uSun;     // teilen sich die Sonnenrichtung
+  }
   scene.add(pl.group);
 }
 
@@ -712,7 +915,7 @@ const runwayTex=(()=>{
   x.fillStyle='#3d4048';x.fillRect(0,0,64,256);
   for(let i=0;i<600;i++){x.fillStyle=`rgba(255,255,255,${Math.random()*.06})`;x.fillRect(Math.random()*64,Math.random()*256,2,2);}
   x.fillStyle='#f3f5fa';x.fillRect(3,0,3,256);x.fillRect(58,0,3,256);x.fillRect(30,30,4,110);
-  const t=new THREE.CanvasTexture(c);t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
+  const t=new THREE.CanvasTexture(c);t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.encoding=THREE.sRGBEncoding;return t;})();
 // Punkt in Koordinaten des Startplatzes (flache Näherung, gut genug für ein paar hundert Meter)
 function padXZ(d){tmp3.copy(d).multiplyScalar(HOME.R+padH).sub(padGroup.position);return [tmp3.dot(padX),tmp3.dot(padZ)];}
 function padPointDir(x,z,out){return (out||new V()).copy(padGroup.position).addScaledVector(padX,x).addScaledVector(padZ,z).normalize();}
@@ -761,28 +964,64 @@ function buildRunway(){
 function makeSSTO(){
   const g=new THREE.Group();
   const add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;};
-  const orange=mat(0xff7a2f),blue=mat(0x3d86ff);
-  const body=add(new THREE.CylinderGeometry(1.0,1.15,11,24),M.white,0,2.1,0);body.rotation.x=Math.PI/2;
-  const nose=add(new THREE.ConeGeometry(1.0,4,24),M.white,0,2.1,7.5);nose.rotation.x=Math.PI/2;
-  const band=add(new THREE.CylinderGeometry(1.03,1.03,.5,24),orange,0,2.1,4.9);band.rotation.x=Math.PI/2;
-  const band2=add(new THREE.CylinderGeometry(1.16,1.16,.4,24),blue,0,2.1,-4.6);band2.rotation.x=Math.PI/2;
-  const glass=add(new THREE.SphereGeometry(.8,20,14),M.glass,0,2.75,4.0);glass.scale.set(.85,.6,1.7);
-  // Deltaflügel
-  const ws=new THREE.Shape();ws.moveTo(.9,3);ws.lineTo(7,-3.8);ws.lineTo(7,-5.2);ws.lineTo(.9,-5.5);ws.lineTo(.9,3);
-  const wg=new THREE.ExtrudeGeometry(ws,{depth:.22,bevelEnabled:false});wg.rotateX(Math.PI/2);
-  for(const s of [1,-1]){const w=add(wg,M.white,0,1.75,0);w.scale.x=s;w.material=s>0?M.white:M.white;
-    const tip=add(new THREE.BoxGeometry(.25,.5,1.6),orange,s*7,1.75,-4.5);}
+  const orange=mat(0xe8622a),blue=mat(0x2f5fc4);
+  // Rumpf als Drehteil: runde Nase, gleichmäßiger Querschnitt, spitz zulaufendes Heck
+  const fgeo=lathe([[.001,-6.4],[.9,-6.3],[.99,-5.6],[1.04,-3],[1.04,3.5],[.99,5.2],[.86,6.6],[.62,7.8],[.34,8.7],[.001,9.3]],44);
+  fgeo.rotateX(Math.PI/2);fgeo.translate(0,2.1,0);
+  add(fgeo,M.hull,0,0,0);
+  // Hitzekacheln am Bauch
+  add(new THREE.BoxGeometry(1.45,.14,9.4),M.heat,0,1.12,.6);
+  add(new THREE.BoxGeometry(1.1,.1,2.2),M.heat,0,1.2,6.4);
+  // Cockpit: verglaste Kanzel mit Rahmen
+  const glass=add(new THREE.SphereGeometry(.78,24,16),M.glass,0,2.86,3.9);glass.scale.set(.9,.62,1.75);
+  const frame=new THREE.Mesh(new THREE.TorusGeometry(.72,.05,8,26),M.dark);frame.position.set(0,2.86,3.55);frame.rotation.x=Math.PI/2.1;frame.scale.set(.9,1.75,1);g.add(frame);
+  add(new THREE.BoxGeometry(.06,.5,.09),M.dark,0,2.9,3.2);           // Strebe im Glas
+  add(new THREE.CylinderGeometry(.03,.03,1.1,8),M.grey,0,2.35,9.1).rotation.x=Math.PI/2;   // Nasensonde
+  // Rumpfstreifen und Beschriftung
+  const band=add(new THREE.CylinderGeometry(1.055,1.055,.42,32),orange,0,2.1,1.6);band.rotation.x=Math.PI/2;
+  const band2=add(new THREE.CylinderGeometry(1.06,1.06,.3,32),blue,0,2.1,-4.4);band2.rotation.x=Math.PI/2;
+  for(const s of [1,-1]){const dc=decal('MP-SSTO',.9,.24);dc.position.set(s*1.045,2.5,.4);dc.rotation.y=s*Math.PI/2;g.add(dc);}
+  // Deltaflügel mit Bevel, Winglets und Kennung
+  const ws=new THREE.Shape();ws.moveTo(.9,3);ws.lineTo(6.9,-3.8);ws.lineTo(6.9,-5.2);ws.lineTo(.9,-5.5);ws.lineTo(.9,3);
+  const wg=new THREE.ExtrudeGeometry(ws,{depth:.2,bevelEnabled:true,bevelSize:.06,bevelThickness:.05,bevelSegments:1});
+  wg.rotateX(Math.PI/2);
+  for(const s of [1,-1]){
+    const w=add(wg,M.white,0,1.72,0);w.scale.x=s;
+    const tip=add(new THREE.BoxGeometry(.22,.46,1.5),orange,s*6.85,1.74,-4.5);
+    const wl=new THREE.Shape();wl.moveTo(0,0);wl.lineTo(0,.95);wl.lineTo(-1.1,.95);wl.lineTo(-1.1,0);wl.lineTo(0,0);
+    const wlg=new THREE.ExtrudeGeometry(wl,{depth:.08,bevelEnabled:false});wlg.rotateY(Math.PI/2);
+    add(wlg,blue,s*6.86,1.9,-4.6);
+  }
   // Seitenleitwerk
   const fs=new THREE.Shape();fs.moveTo(-3.6,0);fs.lineTo(-5.8,3.4);fs.lineTo(-6.6,3.4);fs.lineTo(-6.4,0);fs.lineTo(-3.6,0);
-  const fgeo=new THREE.ExtrudeGeometry(fs,{depth:.2,bevelEnabled:false});fgeo.translate(0,0,-.1);fgeo.rotateY(-Math.PI/2);
-  add(fgeo,blue,0,2.9,0);
-  // Triebwerke
-  for(const s of [-.65,.65]){const e=add(new THREE.CylinderGeometry(.55,.62,1.8,18),M.grey,s,2.0,-6.1);e.rotation.x=Math.PI/2;
-    const nz=add(new THREE.CylinderGeometry(.62,.45,.5,18,1,true),M.dark,s,2.0,-7.2);nz.rotation.x=Math.PI/2;}
-  // Fahrwerk
+  const vf=new THREE.ExtrudeGeometry(fs,{depth:.18,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:1});
+  vf.translate(0,0,-.09);vf.rotateY(-Math.PI/2);
+  add(vf,blue,0,2.9,0);
+  add(new THREE.BoxGeometry(.12,.5,1.0),M.red,0,6.1,-5.5);
+  // Triebwerksgondeln mit Düse, Einlaufring und Pylon
+  for(const s of [-.65,.65]){
+    const ng=lathe([[.001,-5.7],[.58,-5.7],[.66,-6.1],[.64,-6.8],[.56,-7.05],[.5,-7.2]],28);
+    ng.rotateX(Math.PI/2);ng.translate(s,2.0,0);
+    add(ng,M.hull,0,0,0);
+    const nz=lathe([[.42,-7.05],[.5,-7.25],[.56,-7.42]],20);
+    nz.rotateX(Math.PI/2);nz.translate(s,2.0,0);
+    add(nz,bellMat,0,0,0);
+    add(new THREE.TorusGeometry(.56,.05,8,26),M.dark,s,2.0,-6.0);      // Einlaufring
+    add(new THREE.BoxGeometry(.16,.55,1.7),M.grey,s*.55,2.42,-5.4);    // Pylon
+  }
+  // Steuerdüsen an der Nase
+  for(const s of [-1,1]){
+    add(new THREE.BoxGeometry(.16,.14,.16),M.grey,s*.56,2.5,7.3);
+    const n=add(new THREE.ConeGeometry(.03,.08,6),M.dark,s*.64,2.5,7.3);n.rotation.z=Math.PI/2;
+  }
+  add(new THREE.BoxGeometry(.04,.34,.5),M.grey,0,1.62,-2.6);           // Bauchantenne
+  // Fahrwerk: Strebe, Kolben, Rad mit Nabe und Klappe
   for(const [x,z] of [[0,5.2],[-2,-1.5],[2,-1.5]]){
-    add(new THREE.CylinderGeometry(.09,.09,1.1,8),M.grey,x,1.0,z);
-    const wh=add(new THREE.CylinderGeometry(.45,.45,.35,16),M.dark,x,.45,z);wh.rotation.z=Math.PI/2;
+    add(new THREE.CylinderGeometry(.1,.1,1.0,10),M.grey,x,1.0,z);
+    add(new THREE.CylinderGeometry(.05,.05,.55,6),M.copper,x+.16,1.1,z);
+    const wh=add(new THREE.CylinderGeometry(.44,.44,.3,18),M.dark,x,.45,z);wh.rotation.z=Math.PI/2;
+    const hub=add(new THREE.CylinderGeometry(.2,.2,.34,14),M.grey,x,.45,z);hub.rotation.z=Math.PI/2;
+    add(new THREE.BoxGeometry(.5,.1,.72),M.hull,x,1.52,z);
   }
   // Plasma-Flammen hinten
   const flames=[];
@@ -878,8 +1117,8 @@ function buildPatch(pl,d){
     v.copy(d).addScaledVector(t1,u/R).addScaledVector(t2,w/R).normalize();
     let h=heightAt(pl,v);const k=(i*(N+1)+j)*3,wet=wetAt(pl,h);if(wet)h=0;
     gp[k]=v.x*(R+h);gp[k+1]=v.y*(R+h);gp[k+2]=v.z*(R+h);
-    if(wet)wetColor(pl,o);else pl.color(h/pl.HS,hash(Math.floor(v.x*4e3),Math.floor(v.y*4e3),Math.floor(v.z*4e3))*.08,o);
-    gc[k]=o[0];gc[k+1]=o[1];gc[k+2]=o[2];
+    if(wet)wetColor(pl,o);else pl.color(h/pl.HS,hash(Math.floor(v.x*4e3),Math.floor(v.y*4e3),Math.floor(v.z*4e3))*.08,o,Math.abs(v.y));
+    gc[k]=linv(o[0]);gc[k+1]=linv(o[1]);gc[k+2]=linv(o[2]);
   }
   // Dreiecke mit eigener Flächennormale (Low-Poly-Look)
   let q=0;const a=new V(),b=new V(),c=new V(),n=new V();
@@ -963,8 +1202,8 @@ function buildLevel(L,pl,d,S){
     v.copy(d).addScaledVector(t1,(-S+2*S*i/N)/R).addScaledVector(t2,(-S+2*S*j/N)/R).normalize();
     let h=heightAt(pl,v);const k=(i*(N+1)+j)*3,wet=wetAt(pl,h);if(wet)h=0;
     gp[k]=v.x*(R+h);gp[k+1]=v.y*(R+h);gp[k+2]=v.z*(R+h);
-    if(wet)wetColor(pl,o);else pl.color(h/pl.HS,hash(Math.floor(v.x*4e3),Math.floor(v.y*4e3),Math.floor(v.z*4e3))*.08,o);
-    gc[k]=o[0];gc[k+1]=o[1];gc[k+2]=o[2];
+    if(wet)wetColor(pl,o);else pl.color(h/pl.HS,hash(Math.floor(v.x*4e3),Math.floor(v.y*4e3),Math.floor(v.z*4e3))*.08,o,Math.abs(v.y));
+    gc[k]=linv(o[0]);gc[k+1]=linv(o[1]);gc[k+2]=linv(o[2]);
   }
   let q=0;const a=new V(),b=new V(),c=new V(),n=new V(),P=L.pos,C=L.col,Nn=L.nor;
   const tri=(i0,i1,i2)=>{
@@ -1823,7 +2062,7 @@ function updateSky(){
     const tt=1-clamp(alt/top,0,1);
     if(tt>t){t=tt*tt*(3-2*tt);pl=p;}
   }
-  for(const p of PLANETS)if(p.shell)p.shell.material.uniforms.uAlpha.value=1;
+  for(const p of PLANETS){if(p.shell)p.shell.material.uniforms.uAlpha.value=1;if(p.shellIn)p.shellIn.material.uniforms.uAlpha.value=1;}
   if(!pl){scene.background.copy(SPACE);scene.fog.density=0;starMat.opacity=1;return;}
   const s=tmp.copy(cam.position).sub(pl.c).normalize().dot(sunDir(pl.c,tmp2));
   day=clamp((s+.12)/.4,0,1);
@@ -1835,6 +2074,7 @@ function updateSky(){
   scene.fog.density=t*(.25+.75*day)/(pl.R*4);
   starMat.opacity=1-t*Math.max(day,dusk*.6);
   if(pl.shell)pl.shell.material.uniforms.uAlpha.value=1-t;
+  if(pl.shellIn)pl.shellIn.material.uniforms.uAlpha.value=(1-t)*.85;
 }
 
 // ---------- Karte (Taste M, wie in KSP) ----------
@@ -2046,6 +2286,7 @@ function updateOrbits(dt){
   if(mode==='dead'){carryAt(fp,boomAt);carryAt(fp,camPos);carryAt(fp,lastTarget);}
   if(AP.on){AP.d.copy(AP.dl).applyQuaternion(AP.pl.q);AP.L.copy(AP.pl.c).addScaledVector(AP.d,AP.h);}
   for(const f of flags){f.g.position.copy(f.pl.c).addScaledVector(_ld.copy(f.dl).applyQuaternion(f.pl.q),f.r);f.g.quaternion.copy(f.pl.q).multiply(f.ql);}
+  for(const pl of PLANETS)if(pl.cloudMesh)pl.cloudMesh.rotation.y=orbT*(pl.cloud.spin||.02);
   for(const pl of PLANETS)if(pl.shell)sunDir(pl.c,pl.shell.material.uniforms.uSun.value);
   placeSunAndOrbits();
 }
@@ -2220,7 +2461,7 @@ const flagTex=(()=>{
   x.fillStyle='#ffd84a';x.beginPath();
   for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?7:16;x.lineTo(94+Math.cos(a)*r,40+Math.sin(a)*r);}
   x.fill();
-  return new THREE.CanvasTexture(c);})();
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;})();
 function makeFlag(){
   const g=new THREE.Group();
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,2.9,10),M.grey);pole.position.y=1.45;g.add(pole);
@@ -2258,7 +2499,7 @@ function waveFlags(now){
 }
 
 // Nur für automatische Tests: ?debug an der Adresse
-if(location.search.includes('debug')) window.__dbg={TR3,clearings,get veh(){return veh},TR,trBody,levelsGroup,LEVELS,sun,renderer,scene,P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
+if(location.search.includes('debug')) window.__dbg={TR3,clearings,get veh(){return veh},TR,trBody,levelsGroup,LEVELS,sun,renderer,scene,P,RK,PL,rocket,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
   goToTower(){placeHero(HOME,padLocal(TOWER_X+1.6,0,-1.6),padLocal(TOWER_X,0,0));},
   goToPlane(){placeHero(HOME,PL.pos.clone().addScaledVector(tmp.set(-1,0,0).applyQuaternion(PL.q),8.5),PL.pos);},
   hoverOver(i,alt){const pl=PLANETS[i],d=sunDir(pl.c,tmp);veh.pos.copy(pl.c).addScaledVector(d,pl.R+solidH(pl,d)+alt);veh.vel.set(0,0,0);
