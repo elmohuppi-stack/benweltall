@@ -40,7 +40,9 @@ Umgesetzt am 8. Dezember 2026. Der Auftrag war „realistischer“, bewusst **nu
 
 Maße, Kollisionspunkte, Kameraanker, Türhöhe und Düsenpositionen wurden **nicht** verändert, damit Kran, Einsteigen, Landung und Autopilot unverändert funktionieren.
 
-Nächste sinnvolle Schritte in dieser Richtung: Schattenqualität nach Entfernung, Boden mit Normalen-Textur, Wolkenschatten, Nachthimmel mit Milchstraße, Umgebungsverdeckung (AO) an Fahrzeugen.
+Nächste sinnvolle Schritte in dieser Richtung: weiche Schatten mit größerem Radius, Boden mit Normalen-Textur, Wolkenschatten, Nachthimmel mit Milchstraße, Umgebungsverdeckung (AO) an Fahrzeugen.
+
+**Nachtrag (Schattenflimmern):** Der Schattenbereich folgte der Figur ohne Raster-Einrastung, deshalb wanderte die Schattenkarte bei jeder Bewegung um Bruchteile eines Texels (Kanten kriechen), und die großen Bias-Werte lösten den Schatten bei flacher Sonne vom Fahrzeug ab. Jetzt rastet `placeSun()` Ziel und Licht auf das Texel-Raster ein (104 m / 2048 = 5,1 cm), Bias 0,0002/0,025, Nah-/Fernbereich 90…340, Bereich 104 × 104 m.
 
 ## Phase 3 – Umbau der Technik
 

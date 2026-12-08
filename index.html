@@ -344,12 +344,32 @@ function makeEnvMap(){
 const ENV=makeEnvMap();
 if(ENV)scene.environment=ENV;
 // Sonne: sehr weit weg, deshalb ein gerichtetes Licht. Der Schattenbereich folgt dem, was man steuert.
+const SHADOW_SIZE=52;                       // halbe Kantenlänge des Schattenbereichs in Metern
 const sun = new THREE.DirectionalLight(0xfff2dc, 1.45);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
-Object.assign(sun.shadow.camera,{left:-45,right:45,top:45,bottom:-45,near:1,far:400});
-sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06;
+Object.assign(sun.shadow.camera,{left:-SHADOW_SIZE,right:SHADOW_SIZE,top:SHADOW_SIZE,bottom:-SHADOW_SIZE,near:90,far:340});
+sun.shadow.camera.updateProjectionMatrix();
+// Kleine Versätze gegen Streifen (Acne) und gegen abgelöste Schatten – vorher war beides zu groß,
+// dadurch stand der Schatten bei flacher Sonne neben dem Fahrzeug.
+sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.025;
 scene.add(sun, sun.target);
+// Schatten stabil halten: Ziel und Licht rasten auf das Texel-Raster der Schattenkarte ein.
+// Ohne das verschiebt sich die Karte bei jeder kleinen Bewegung um Bruchteile eines Texels und
+// alle Schattenkanten kriechen und flimmern.
+const _lx=new V(), _ly=new V(), _lz=new V(), _st=new V();
+function placeSun(target){
+  _lz.copy(SUN).normalize();                       // Richtung zur Sonne = Blickrichtung der Schattenkamera rückwärts
+  _lx.crossVectors(UP,_lz);                        // Achsen der Schattenkamera (wie THREE.LookAt sie bildet)
+  if(_lx.lengthSq()<1e-8)_lx.set(1,0,0);
+  _lx.normalize();_ly.crossVectors(_lz,_lx).normalize();
+  const texel=(2*SHADOW_SIZE)/sun.shadow.mapSize.x;
+  const a=Math.round(target.dot(_lx)/texel)*texel, b=Math.round(target.dot(_ly)/texel)*texel, c=target.dot(_lz);
+  _st.copy(_lx).multiplyScalar(a).addScaledVector(_ly,b).addScaledVector(_lz,c);
+  sun.target.position.copy(_st);
+  sun.position.copy(_st).addScaledVector(_lz,200);
+  sun.target.updateMatrixWorld();
+}
 // Himmelslicht statt flächigem Ambient: oben bläulich (Himmel), unten grünlich (Boden) – wirkt wie Tageslicht
 scene.add(new THREE.AmbientLight(0x22305a, 0.10));
 scene.add(new THREE.HemisphereLight(0xbcd6ff, 0x2d3428, 0.38));
@@ -2368,8 +2388,7 @@ function frame(now){
   lamp.intensity=mode==='walk'?1.2:0;
   sunDir(focus,SUN);
   if(mode==='fly'&&veh.pos.distanceTo(sunPos)<SUN_R*sunScale()*1.15){explode();hint('☀️ <b>Viel zu heiß!</b> Nicht in die Sonne fliegen …');}
-  sun.target.position.copy(focus);
-  sun.position.copy(focus).addScaledVector(SUN,200);
+  placeSun(focus);
 
   // Kamera
   const fpl=nearest(focus);
