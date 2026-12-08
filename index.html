@@ -208,7 +208,7 @@ const HOME=planet({name:'Mein Planet',seed:0,R:40*SIZES[sizeIdx],g:8.5,atm:1,atm
   color(h,j,o){if(h<-1.2)set3(o,.62,.55,.38);else if(h<.7)set3(o,.9+j,.81+j,.55);else if(h<4.2)set3(o,.33+j,.65+j,.27);else if(h<7.5)set3(o,.52+j,.48+j,.44+j);else set3(o,.95,.97,1);}});
 
 const MOON_CRATERS=(()=>{const r=mulberry(42),a=[];for(let i=0;i<34;i++)a.push({d:randDir(r),rad:.05+r()*.22,depth:1.5+r()*3});return a;})();
-planet({name:'Mondkrümel',seed:3,g:2.4,amp:1.2,rocks:.12,kinds:[],rock:0x9a9a9f,
+planet({name:'Mondkrümel',seed:3,g:.8,size:1/3,amp:1.2,rocks:.12,kinds:[],rock:0x9a9a9f,
   shape(n,d){let h=n*3;for(const c of MOON_CRATERS){const t=Math.acos(clamp(d.dot(c.d),-1,1))/c.rad;if(t<1.35){h+=t<1?(t*t-1)*c.depth:0;{const e=(t-1)/.18;h+=Math.exp(-e*e)*c.depth*.35;}}}return h;},
   color(h,j,o){const k=h<-1.5?.4:h<1?.55:.66;set3(o,k+j,k+j,k+.02+j);}});
 
@@ -272,7 +272,7 @@ function setOrbits(reset){
 // Richtung von einem Punkt zur Sonne
 const sunDir=(p,out)=>out.copy(sunPos).sub(p).normalize();
 function placePlanets(){
-  for(const pl of PLANETS){pl.R=HOME.R;scalePlanet(pl);}
+  for(const pl of PLANETS){pl.R=HOME.R*(pl.size||1);scalePlanet(pl);}
   setOrbits(true);
 }
 placePlanets();
@@ -843,6 +843,11 @@ function resetPlane(){
 const PATCH_S=240, PATCH_N=120, CELL=7;
 const patchGroup=new THREE.Group();scene.add(patchGroup);
 const patch={pl:null,c:new V(),t1:new V(),t2:new V(),on:false};
+// Bäume zum Anstoßen: Richtung (planetenlokal), Fußhöhe, Radius zu Fuß, Kronenradius, Höhe; Gitter über (u,w) im Patch
+const TREE_MAX=9000, TR3={n:0,d:new Float32Array(TREE_MAX*3),h:new Float32Array(TREE_MAX),rw:new Float32Array(TREE_MAX),rc:new Float32Array(TREE_MAX),top:new Float32Array(TREE_MAX),grid:new Map()};
+const TREE_CELL=8, TREE_SHAPE={pine:[.75,1.1,3.6],round:[.75,1.15,3.2],cactus:[.5,.6,3],crystal:[.55,.66,2.4],palm:[.25,1.6,4.9]};
+// Landeplätze der Landeautomatik bleiben frei von Bäumen
+const clearings=[];
 const pGeo=new THREE.BufferGeometry();
 const pPos=new Float32Array(PATCH_N*PATCH_N*18),pCol=new Float32Array(PATCH_N*PATCH_N*18),pNor=new Float32Array(PATCH_N*PATCH_N*18);
 pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));pGeo.setAttribute('color',new THREE.BufferAttribute(pCol,3));pGeo.setAttribute('normal',new THREE.BufferAttribute(pNor,3));
@@ -855,6 +860,7 @@ const IT={trunk:inst(trunkG,5000),cone:inst(coneG,7000),ball:inst(ballG,4000),ro
 const _q=new THREE.Quaternion(),_qs=new THREE.Quaternion(),_s=new V(),_p=new V(),_base=new THREE.Matrix4(),_L=new THREE.Matrix4(),_M=new THREE.Matrix4();
 function putPart(im,y,sx,sy,sz,col){if(im.count>=im.instanceMatrix.count)return;_L.makeScale(sx,sy,sz).setPosition(0,y,0);_M.multiplyMatrices(_base,_L);im.setMatrixAt(im.count,_M);im.setColorAt(im.count,col);im.count++;}
 function treeExcluded(pl,d){
+  for(const c of clearings)if(c.pl===pl&&d.distanceTo(c.d)*pl.R<16)return true;
   if(pl!==HOME||!runwayReady) return false;
   if(d.distanceTo(padDir)*HOME.R<PAD_R+12) return true;
   const [x,z]=padXZ(d);
@@ -889,6 +895,7 @@ function buildPatch(pl,d){
   patchGroup.position.copy(pl.c);patchGroup.visible=true;
   // Bäume und Steine: feste Zellen im Raum, damit sie beim Mitwandern an derselben Stelle bleiben
   for(const k in IT)IT[k].count=0;
+  TR3.n=0;TR3.grid.clear();
   const seen=new Set(),seedK=pl.seed*1013;
   for(let u=-S;u<=S;u+=CELL/2)for(let w=-S;w<=S;w+=CELL/2){
     v.copy(d).addScaledVector(t1,u/R).addScaledVector(t2,w/R).normalize().multiplyScalar(R);
@@ -906,6 +913,11 @@ function buildPatch(pl,d){
       if(hn<pl.treeLo||hn>pl.treeHi||!pl.kinds.length)continue;
       _base.compose(_p.copy(v).multiplyScalar(R+h-.15),_q,_s.setScalar(.75+r3*.7));
       const kind=pl.kinds[Math.floor(r2*pl.kinds.length)],col=pl.leafC[Math.floor(r3*pl.leafC.length)];
+      if(TR3.n<TREE_MAX){
+        const sc=.75+r3*.7,sh=TREE_SHAPE[kind]||[.5,1,3],i=TR3.n++;
+        TR3.d[i*3]=v.x;TR3.d[i*3+1]=v.y;TR3.d[i*3+2]=v.z;TR3.h[i]=h;TR3.rw[i]=.4+sh[0]*sc;TR3.rc[i]=sh[1]*sc;TR3.top[i]=sh[2]*sc;
+        const key=Math.floor(pu/TREE_CELL)+','+Math.floor(pw/TREE_CELL);let a=TR3.grid.get(key);if(!a)TR3.grid.set(key,a=[]);a.push(i);
+      }
       if(kind==='pine'){putPart(IT.trunk,.6,1,1,1,pl.trunkC);putPart(IT.cone,1.9,1,1,1,col);putPart(IT.cone,2.8,.75,.75,.75,col);}
       else if(kind==='round'){putPart(IT.trunk,.6,1,1,1,pl.trunkC);putPart(IT.ball,2,1,1,1,col);}
       else if(kind==='cactus'){putPart(IT.trunk,1.6,2,2.3,2,col);if(r2>.5)putPart(IT.trunk,1.9,1.1,.9,1.1,col);}
@@ -995,6 +1007,44 @@ function updatePatch(focus,force){
   if(pl.qi)d.applyQuaternion(pl.qi);
   if(!force&&patch.on&&patch.pl===pl&&d.distanceTo(patch.c)*pl.R<70)return;
   buildPatch(pl,d.clone());
+}
+
+// Bäume in der Nähe einer (planetenlokalen) Richtung ld durchgehen
+const _td=new V();
+function treesNear(pl,ld,rad,cb){
+  if(!patch.on||patch.pl!==pl||!TR3.n)return;
+  const u=ld.dot(patch.t1)*pl.R,w=ld.dot(patch.t2)*pl.R,k=Math.ceil(rad/TREE_CELL);
+  const cu=Math.floor(u/TREE_CELL),cw=Math.floor(w/TREE_CELL);
+  for(let a=cu-k;a<=cu+k;a++)for(let b=cw-k;b<=cw+k;b++){
+    const L=TR3.grid.get(a+','+b);if(!L)continue;
+    for(const i of L){_td.fromArray(TR3.d,i*3);const dist=ld.distanceTo(_td)*pl.R;if(dist<rad+TR3.rc[i]+TR3.rw[i])if(cb(i,dist)===true)return;}
+  }
+}
+const _ld2=new V(),_lq=new THREE.Quaternion();
+// zu Fuß: aus Bäumen hinausschieben
+function treePushHero(){
+  const pl=cur,ld=_ld2.copy(P.p);if(pl.qi)ld.applyQuaternion(pl.qi);
+  let moved=false;
+  treesNear(pl,ld,1,(i,dist)=>{
+    const r=TR3.rw[i];if(dist>=r||dist<1e-6)return;
+    _td.fromArray(TR3.d,i*3);ld.sub(_td).normalize().multiplyScalar(r/pl.R).add(_td).normalize();moved=true;
+  });
+  if(moved){if(pl.q&&pl!==HOME)ld.applyQuaternion(pl.q);P.p.copy(ld);}
+}
+// Fliegen: gegen einen Baum? Punkte am Fahrzeug mit Radius r prüfen
+const _vp=new V();
+function treeHit(v){
+  const pl=nearest(v.pos);if(!patch.on||patch.pl!==pl)return false;
+  if(v.pos.distanceTo(pl.c)-pl.R>pl.HS*12+50)return false;
+  const pts=v.kind==='rocket'?[[0,0,0],[0,3,0],[0,6.5,0]]:[[0,0,6],[0,0,0],[0,0,-6],[3.5,0,-2],[-3.5,0,-2]], r=v.kind==='rocket'?1.1:1.6;
+  let hit=false;
+  for(const p of pts){
+    _vp.set(p[0],p[1],p[2]).applyQuaternion(v.q).add(v.pos).sub(pl.c);
+    const rr=_vp.length(),ld=_vp.divideScalar(rr);if(pl.qi)ld.applyQuaternion(pl.qi);
+    treesNear(pl,ld,r,(i,dist)=>{const a=rr-pl.R-TR3.h[i];if(a<TR3.top[i]&&a>-2&&dist<TR3.rc[i]+r){hit=true;return true;}});
+    if(hit)return true;
+  }
+  return false;
 }
 
 // ---------- Spielzustand ----------
@@ -1277,6 +1327,7 @@ function updateWalk(dt,now){
   if(cur===HOME)pushOut(towerBase,1.3);
   if(RK.alive&&RK.pl===cur)pushOut(RK.pos,2.1);
   if(PL.alive&&PL.pl===cur)for(const pp of planeParts)pushOut(look.copy(pp).applyQuaternion(PL.q).add(PL.pos),1.9);
+  treePushHero();
   P.p.normalize(); P.f.addScaledVector(P.p,-P.f.dot(P.p)).normalize();
   const ground=heroGround(cur,P.p);
   P.h+=(ground-P.h)*Math.min(1,dt*14);
@@ -1403,6 +1454,7 @@ function toggleAP(){
   if(veh.landed){hint('Erst abheben, dann <b>L</b> drücken');hintTimer=2.5;return;}
   const pl=aimPl||nearest(veh.pos);
   AP.on=true;AP.pl=pl;AP.d.copy(pickSite(pl,veh.pos));AP.dl=(AP.dl||new V()).copy(AP.d).applyQuaternion(pl.qi||_qa.identity());
+  clearings.push({pl,d:AP.dl.clone()});if(clearings.length>20)clearings.shift();if(patch.on&&patch.pl===pl)updatePatch(veh.pos,true);
   AP.h=solidR(pl,AP.d)+.3;AP.L.copy(pl.c).addScaledVector(AP.d,AP.h);
   if(veh===PL)PL.vtol=true;
   hint('🤖 <b>Landeautomatik:</b> fliege nach '+pl.name+' · <b>L</b> aus');hintTimer=3.5;
@@ -2006,7 +2058,10 @@ function frame(now){
   let bob=0;
   if(mode==='walk') bob=updateWalk(dt,now);
   else if(mode==='board') updateBoard(dt,now);
-  else if(mode==='fly') (veh.kind==='rocket'?updateRocket:updatePlane)(dt);
+  else if(mode==='fly'){
+    (veh.kind==='rocket'?updateRocket:updatePlane)(dt);
+    if(mode==='fly'&&veh.alive&&!(veh.landed&&(veh===RK||PL.gs<1))&&treeHit(veh)){explode();hint('🌲 <b>Gegen einen Baum!</b> Nicht durch den Wald fliegen …');hintTimer=3;}
+  }
   else if(mode==='dead') updateDead(dt);
   if(pressedE) wantE=false;
   wantF=false;
@@ -2203,7 +2258,7 @@ function waveFlags(now){
 }
 
 // Nur für automatische Tests: ?debug an der Adresse
-if(location.search.includes('debug')) window.__dbg={TR,trBody,levelsGroup,LEVELS,sun,renderer,scene,P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
+if(location.search.includes('debug')) window.__dbg={TR3,clearings,get veh(){return veh},TR,trBody,levelsGroup,LEVELS,sun,renderer,scene,P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
   goToTower(){placeHero(HOME,padLocal(TOWER_X+1.6,0,-1.6),padLocal(TOWER_X,0,0));},
   goToPlane(){placeHero(HOME,PL.pos.clone().addScaledVector(tmp.set(-1,0,0).applyQuaternion(PL.q),8.5),PL.pos);},
   hoverOver(i,alt){const pl=PLANETS[i],d=sunDir(pl.c,tmp);veh.pos.copy(pl.c).addScaledVector(d,pl.R+solidH(pl,d)+alt);veh.vel.set(0,0,0);
