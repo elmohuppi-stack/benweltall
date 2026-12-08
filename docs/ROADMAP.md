@@ -25,26 +25,6 @@ Noch in der einen Datei, um das Spielgefühl schnell zu testen.
 - Aussteigen an der Landestelle.
 - Vorher den Planetenbau beschleunigen (siehe Phase 3), sonst wird der Flug vom Boden in den Orbit ruckelig.
 
-## Phase 2b – Montagehalle (VAB) mit modularen Teilen ✅
-
-Umgesetzt am 8. Dezember 2026. Vorbild ist der Vehicle Assembly Building aus KSP, aber ohne Delta-v und ohne ziehen und fallen lassen:
-
-- **Baukasten statt fester Rakete.** Elf Teile: zwei Triebwerke, drei Tanks, Trenner, Flossen, Landebeine, zwei Kapseln und eine Spitze. Jedes Teil ist eine eigene Gruppe mit Höhe, Schub, Treibstoff oder Sonderaufgabe.
-- **Stapel statt Baum:** Teil anklicken legt es oben auf, ✕ entfernt es, „Standard“ holt die alte zweistufige Rakete zurück. Ein Trenner beginnt eine neue Stufe – so viele Trenner, so viele Stufen.
-- **Halle mit 3D-Vorschau:** eigener kleiner Renderer, Ziehen dreht, dazu Höhe/Schub/Treibstoff/Stufenzahl und Warnungen (Triebwerk, Tank und Kapsel müssen sein).
-- **Flugmodell daran angepasst:** Schub und Tank gehören jetzt zur Stufe, `stage()` trennt beliebig oft, die abgetrennten Stufen fallen als Liste herunter, Kollisionshöhe, Kamera und HUD rechnen mit der gebauten Höhe.
-- **Kran folgt der Kapsel:** Die Brücke des Krans und der Aufzug fahren auf die Türhöhe der gebauten Kapsel; der Turm ist dafür höher.
-
-Was noch fehlt und später kommen kann:
-
-| Idee | Warum noch nicht |
-|---|---|
-| Teile mit der Maus greifen und umsortieren | Klicken ist für Kinder einfacher und auf dem Tablet ohnehin nötig |
-| Seitenbooster und Radialteile | braucht eine zweite Achse im Bauplan (neben dem Stapel) |
-| Baupläne speichern | `localStorage` müsste in `datenschutz.html` eingetragen werden |
-| Teile mit eigenem Gewicht, Delta-v und Schwerpunkt | das Spiel soll arcade bleiben, kein Rechnen |
-| Startrampe/Halle als 3D-Gebäude auf dem Planeten | die Halle ist bisher eine Bildschirmseite über dem Spiel |
-
 ## Phase 3 – Umbau der Technik
 
 Spätestens vor dem zweiten Planeten. Der Aufbau orientiert sich an Oliversum.

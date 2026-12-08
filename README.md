@@ -2,7 +2,7 @@
 
 Ein kleines 3D-Weltraumspiel im Browser. Ein kleiner Astronaut läuft über einen Spielzeug-Planeten. Eine Seite liegt in der Sonne, die andere im Dunkeln. Der Stil ist verspielt und warm, wie ein Weltraum aus einem Kinderbuch.
 
-**Stand (8. Dezember 2026):** Heimatplanet (Radius 600 km, 1200 km Durchmesser) mit Atmosphäre und blauem Himmel, Startplatz, Kran, **Montagehalle (VAB) mit modularen Raketenteilen**, Landebahn mit flugfähigem SSTO (mit VTOL-Schwebemodus), begrenzter Treibstoff und ein Sonnensystem: Sonne in der Mitte, fünf weitere, gleich große Planeten auf Umlaufbahnen und der kleinere Mond Mondkrümel; Flaggen setzen, Helm auf fremden Planeten: Mondkrümel, Glutball, Sandkorn, Eisperle, Lilawelt, Ozeana. Alles in einer HTML-Datei. Online unter <https://games.elmarhepp.de/games/benweltall/>. Wie es weitergeht, steht in [docs/ROADMAP.md](docs/ROADMAP.md).
+**Stand (7. Dezember 2026):** Heimatplanet (Radius 600 km, 1200 km Durchmesser) mit Atmosphäre und blauem Himmel, Startplatz, Kran und zweistufige Rakete, Landebahn mit flugfähigem SSTO (mit VTOL-Schwebemodus), begrenzter Treibstoff und ein Sonnensystem: Sonne in der Mitte, fünf weitere, gleich große Planeten auf Umlaufbahnen und der kleinere Mond Mondkrümel; Flaggen setzen, Helm auf fremden Planeten: Mondkrümel, Glutball, Sandkorn, Eisperle, Lilawelt, Ozeana. Alles in einer HTML-Datei. Online unter <https://games.elmarhepp.de/games/benweltall/>. Wie es weitergeht, steht in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Starten
 
@@ -21,7 +21,6 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | Shift | rennen |
 | Leertaste | springen |
 | F | Flagge setzen (nur auf fremden Planeten) |
-| B | Montagehalle öffnen (Rakete selbst bauen) |
 | E | am Kran: mit dem Aufzug in die Rakete · an der gelandeten Rakete oder am SSTO: einsteigen |
 | V | Ansicht wechseln: dritte Person → erste Person (durch die Augen) → zweite Person (Kamera vor der Figur, schaut sie an) |
 | 1 – 6, + / − | Größe aller Planeten: 10×, 30×, 100×, 200×, 500×, 15000× (Start: 15000×, Radius 600 km) |
@@ -39,11 +38,13 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | M | Karte mit Flugbahn |
 | W / S | Nase runter / hoch |
 | A / D | nach links / rechts |
-| Leertaste | Stufe abtrennen |
+| Leertaste | Stufe 1 abtrennen |
 | L | Landeautomatik an/aus |
 | C | Kamera wechseln: Auto / Folgen / Ziel / Seite |
 | E | aussteigen (nur gelandet) |
 | N | Notruf: zurück zum Startplatz, Tank voll |
+
+Die Rakete hat zwei Stufen wie in KSP. Stufe 1 hat viel Schub (26) und Treibstoff für 42 Sekunden × Größenfaktor (bei 15000×: etwa 2 Stunden 40 Minuten). Ist sie leer, trennt man sie mit der Leertaste ab; sie fällt herunter und zerschellt. Stufe 2 mit Fenster und Tür hat ein kleines Triebwerk (Schub 15, 80 Sekunden × Größenfaktor, bei 15000×: etwa 5 Stunden) und klappt Landebeine aus. Die Fluganzeige zeigt die Stufe und einen Tankbalken.
 
 **Karte (Taste M, wie in KSP):** Die Kamera fliegt weit hinaus. Die orange Linie zeigt, wohin das Fahrzeug ohne Schub fliegt. **Ap** ist der höchste und **Pe** der tiefste Punkt der Umlaufbahn, 💥 zeigt eine Einschlagstelle. Mit einem Ziel (🎯 oder Autopilot) zeigt die Karte die nächste Annäherung und wo der Zielplanet dann steht. **Tab** wechselt die Mitte: Fahrzeug, die Planeten, die Sonne. Ziehen dreht, das Mausrad zoomt, Doppelklick stellt zurück. Steuern geht in der Karte weiter.
 
@@ -52,23 +53,6 @@ Kamera im Flug (Taste C): **Folgen** hängt hinter dem Triebwerk und schaut in R
 **Ziel anvisieren und Landeautomatik** (Rakete und SSTO): Ein grüner Kreis zeigt, wohin die Nase zeigt. Der Planet darin wird mit 🎯 als Ziel markiert. **L** schaltet den Autopiloten ein. Er fliegt zum Ziel oder, ohne Ziel, zum nächsten Planeten, sucht einen Landeplatz ohne Wasser und Lava, bremst rechtzeitig und setzt senkrecht auf. Die Rakete trennt dabei Stufe 1 selbst ab, das SSTO fliegt mit den VTOL-Düsen. Reicht der Treibstoff nicht, nimmt der Autopilot einen Reservetank. Auf langen Strecken läuft der Autopilot im Zeitraffer (bis 100×, Anzeige ⏩); ein Flug zu einem anderen Planeten dauert je nach Lage etwa zwei bis vier Minuten.
 
 Sanft landen heißt: Tempo unter 12 und nicht schief. Sonst explodiert die Rakete, und man steht kurz darauf wieder neben einer neuen Rakete auf dem Startplatz.
-
-## Montagehalle (VAB)
-
-Mit **B** – oder dem Knopf „🛠️ Rakete selbst bauen“ im Startbild – öffnet sich die Montagehalle. Links stehen die Teile nach Kategorie, in der Mitte dreht sich die Rakete als Vorschau (Ziehen dreht sie), rechts der Stapel von unten nach oben. Ein Klick auf ein Teil legt es **oben auf den Stapel**, das ✕ nimmt es wieder weg, „Standard“ holt die zweistufige Rakete zurück. Ein **Trenner** beendet eine Stufe – daraus entstehen beim Fliegen die Stufen. „🚀 Fertig – zur Startrampe“ baut die Rakete auf den Startplatz; der Kran fährt auf die Türhöhe der Kapsel.
-
-| Teil | Höhe | Wirkung |
-|---|---|---|
-| Triebwerk „Funke“ | 1,0 | Schub 12 |
-| Triebwerk „Plasma“ | 1,3 | Schub 26 |
-| Tank klein / mittel / groß | 1,2 / 2,0 / 3,2 | 20 / 40 / 70 Sekunden Vollgas |
-| Trenner | 0,4 | beginnt eine neue Stufe |
-| Flossen | 0,35 | stabilisieren, sehen gut aus |
-| Landebeine | 0,35 | klappen nach der Trennung aus |
-| Kapsel / Große Kapsel | 2,2 / 2,9 | Fenster und Tür zum Einsteigen |
-| Spitze | 1,7 | leichter Abschluss |
-
-Die Rakete hat so viele Stufen, wie Trenner im Stapel sind. Stufe 1 hat viel Schub (26) und Treibstoff für 70 Sekunden × Größenfaktor (bei 15000×: etwa 4½ Stunden). Ist sie leer, trennt man sie mit der Leertaste ab; sie fällt herunter und zerschellt. Danach fliegt die nächste Stufe mit ihrem eigenen Triebwerk (Schub 12, 60 Sekunden aus zwei Tanks) und klappt ihre Landebeine aus. Fenster und Tür sitzen in der Kapsel oben. Die Fluganzeige zeigt Stufe, Tankbalken und wie viele Stufen noch übrig sind. Vor dem Start prüft die Halle: ohne Triebwerk, Tank oder Kapsel im untersten Abschnitt geht es nicht auf die Rampe.
 
 **SSTO (Raumflugzeug)**
 
@@ -120,13 +104,12 @@ Auf fremden Planeten trägt die Figur einen Astronautenhelm. Mit **F** setzt sie
 - **Laufen auf der Kugel:** Position und Blickrichtung sind Einheitsvektoren auf der Kugel. Laufen dreht beide um die gemeinsame Achse. Es gibt keine Schwerkraft-Simulation. Die Figur folgt der Bodenhöhe, der Sprung ist eine einfache Wurfparabel.
 - **Licht:** Die Sonne ist ein gerichtetes Licht mit fester Richtung. Der Schattenbereich (90 × 90 Einheiten) folgt der Figur. Sterne und Sonne hängen an einer Gruppe, die mit der Kamera wandert, damit sie immer weit weg wirken.
 - **Figur:** Der Astronaut ist aus Grundformen gebaut, mit Lauf-Animation, Wippen beim Gehen und Blinzeln.
-- **Montagehalle:** Jedes Teil ist eine eigene Gruppe, Unterkante bei y = 0, mit einer Höhe. `buildStack()` setzt daraus den Stapel zusammen, teilt ihn an den Trennern in Stufen und rechnet Schub, Treibstoff, Türhöhe für den Kran und die Landebeine aus. Die Vorschau in der Halle ist eine zweite kleine Three.js-Szene mit eigenem Renderer; die Rakete am Startplatz wird aus demselben Bauplan gebaut.
 
 ## Dateien
 
 ```
 .
-├── index.html           das ganze Spiel: Seite, HUD, Three.js-Code (rund 2 600 Zeilen)
+├── index.html           das ganze Spiel: Seite, HUD, Three.js-Code (rund 1 600 Zeilen)
 ├── vendor/              Three.js r128 (three.min.js aus npm three@0.128.0), Schrift Baloo 2
 ├── icons/benweltall.svg Favicon
 ├── scripts/to-games.sh  Kopie in die Spielesammlung ../games
