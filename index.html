@@ -78,6 +78,47 @@ canvas{display:block}
 #start .back:hover{background:rgba(255,216,74,.2)}
 #busy{background:rgba(3,4,10,.72);font-size:24px;font-weight:700;z-index:6}
 .hide{display:none!important}
+/* Montagehalle (VAB): Teile anklicken, 3D-Vorschau, Stapel-Liste */
+#vab{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden;
+  background:radial-gradient(circle at 50% 0%,rgba(30,44,92,.97),rgba(4,6,16,.99))}
+#vab .vabTop{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+#vab h2{margin:0;font-size:26px;color:#ffd84a;line-height:1.1}
+#vab .vabHint{font-size:15px;opacity:.82;max-width:70ch}
+#vab .vabBody{flex:1;display:grid;grid-template-columns:230px 1fr 240px;gap:10px;min-height:0}
+#vab .vabCol{background:rgba(10,14,30,.6);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:8px;overflow:auto}
+#vab .vabColTitle{font-weight:700;margin:2px 4px 6px;font-size:15px}
+#vab .vabColTitle small{font-weight:400;opacity:.65}
+.vabCat{margin:8px 4px 4px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;opacity:.55}
+.vabPart{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin:0 0 6px;padding:6px 8px;
+  border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#fff;font:inherit;cursor:pointer}
+.vabPart:hover{background:rgba(255,216,74,.2);border-color:#ffd84a}
+.vabPart .ic{font-size:20px;line-height:1}
+.vabPart b{display:block;font-size:14px;font-weight:700}
+.vabPart small{display:block;font-size:11px;opacity:.72}
+.vabMid{position:relative;min-width:0;min-height:0;border-radius:16px;overflow:hidden;
+  background:linear-gradient(#0d1838,#05070f);border:1px solid rgba(255,255,255,.12)}
+#vabView{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.vabStats{position:absolute;left:10px;top:10px;font-size:14px;background:rgba(10,14,30,.6);border-radius:12px;padding:6px 10px;pointer-events:none}
+.vabStats b{color:#ffd84a}
+.vabActions{position:absolute;left:10px;bottom:10px;display:flex;gap:8px;flex-wrap:wrap}
+#vab button{font:inherit;font-weight:700;font-size:14px;color:#fff;background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 14px;cursor:pointer}
+#vab button:hover{background:rgba(255,216,74,.25)}
+#vab button:disabled{opacity:.45;cursor:not-allowed}
+.vabStack{display:flex;flex-direction:column;gap:5px}
+.vabRow{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.08);border-radius:10px;padding:4px 6px;font-size:13px}
+.vabRow b{flex:1;font-weight:600}
+.vabRow .x{background:none!important;border:0!important;color:#ff9a8a!important;padding:0 4px!important;font-size:15px}
+.vabRow.cut{border:1px dashed rgba(255,216,74,.7)}
+.vabEmpty{opacity:.6;font-size:13px;padding:6px 4px;line-height:1.4}
+#vab .vabFoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#vabWarn{flex:1;min-width:200px;font-size:15px;color:#ffd0c0}
+#vab .vabFoot .go{background:#ffd84a;color:#1a1a2e;border-color:#b8901c;box-shadow:0 4px 0 #b8901c;font-size:16px;padding:9px 22px}
+@media(max-width:820px){
+  #vab .vabBody{grid-template-columns:1fr;grid-template-rows:minmax(90px,20vh) 1fr minmax(70px,16vh)}
+  #vab .vabBody>.vabCol{max-height:22vh}
+  #vab h2{font-size:20px}#vab .vabHint{font-size:13px}
+}
 @media(max-width:600px){#help{display:none}#title{font-size:20px}}
 </style>
 <div id="title" class="panel">Mein Planet<small id="info">wird gebaut …</small></div>
@@ -90,6 +131,7 @@ canvas{display:block}
 <div id="help" class="panel">
   <div id="helpWalk">
   <b>E</b> Kran / einsteigen / SSTO<br>
+  <b>B</b> Rakete bauen (Montagehalle)<br>
   <b>V</b> Ansicht: 3. / 1. / 2. Person<br>
   <b>+ / −</b> Planetengröße<br>
   <b>1 – 6</b> Größe 10× … 15000×<br>
@@ -154,6 +196,26 @@ canvas{display:block}
 <div id="reticle" class="hide"></div>
 <div id="hint" class="panel hide"></div>
 <div id="busy" class="hide">Planet wird gebaut …</div>
+<div id="vab" class="hide">
+  <div class="vabTop"><h2>🛠️ Montagehalle</h2>
+    <div class="vabHint">Teil links anklicken: Es kommt oben auf den Stapel. Unten sitzt das Triebwerk, oben die Kapsel – ein Trenner beginnt eine neue Stufe. Ziehen in der Mitte dreht die Vorschau, <b>B</b> oder Esc schließt die Halle.</div></div>
+  <div class="vabBody">
+    <div id="vabPalette" class="vabCol"></div>
+    <div class="vabMid"><canvas id="vabView"></canvas>
+      <div id="vabStats" class="vabStats"></div>
+      <div class="vabActions">
+        <button id="vabUndo">↩︎ Letztes weg</button>
+        <button id="vabClear">🗑️ Alles weg</button>
+        <button id="vabDefault">↺ Standard</button>
+      </div>
+    </div>
+    <div class="vabCol"><div class="vabColTitle">Deine Rakete <small>(oben = Spitze)</small></div>
+      <div id="vabStack" class="vabStack"></div></div>
+  </div>
+  <div class="vabFoot"><span id="vabWarn"></span>
+    <button id="vabClose">✕ Zurück</button>
+    <button id="vabLaunch" class="go">🚀 Fertig – zur Startrampe</button></div>
+</div>
 <div id="start"><div><h1>Mein Planet</h1><p>Steig in die Rakete oder ins SSTO und flieg zu sechs anderen Planeten!</p><span class="btn">Klicken zum Starten</span>
   <br><a class="back" href="../../index.html">← Alle Spiele</a>
   <div class="links"><a href="https://elmarhepp.de/impressum">Impressum</a> · <a href="../../datenschutz.html">Datenschutz</a></div></div></div>
@@ -553,7 +615,8 @@ const fire=makeParticles(700,THREE.AdditiveBlending);
 const smoke=makeParticles(900,THREE.NormalBlending);
 
 // ---------- Startplatz, Kran und Rakete ----------
-const PAD_R=8.5, TOWER_X=-5.6, TOWER_H=9.6, DOOR_Y=6.1, ROCKET_H=9.3;
+const PAD_R=8.5, TOWER_X=-5.6, TOWER_H=9.6;
+let bridge=null;                          // Brücke des Krans – ihre Höhe folgt der Kapsel der gebauten Rakete
 const GRAV=8.5, CRASH=12, TURN=1.3;
 const padGroup=new THREE.Group(); scene.add(padGroup);
 const padDir=new V(1,0,0), padX=new V(), padY=new V(), padZ=new V();
@@ -630,18 +693,38 @@ let beacon;
   }
   box(2.2,.3,2.2,M.red,0,TOWER_H+.15,0,T);
   beacon=new THREE.Mesh(new THREE.SphereGeometry(.28,12,8),M.beacon);beacon.position.y=TOWER_H+.55;T.add(beacon);
-  // Brücke vom Turm zur Tür
+  // Brücke vom Turm zur Tür: ihre Höhe setzt placeBridge() auf die Kapsel der Rakete
+  bridge=new THREE.Group();T.add(bridge);
   const L=(-1.15)-(TOWER_X+s), mid=(TOWER_X+s+(-1.15))/2-TOWER_X;
-  box(L,.16,1.2,M.dark,mid,DOOR_Y-.08,0,T);
-  for(const z of [-.58,.58]){box(L,.08,.08,M.steel,mid,DOOR_Y+.9,z,T);for(let i=0;i<=3;i++)box(.08,.9,.08,M.steel,s+i*L/3,DOOR_Y+.45,z,T);}
+  box(L,.16,1.2,M.dark,mid,-.08,0,bridge);
+  for(const z of [-.58,.58]){box(L,.08,.08,M.steel,mid,.9,z,bridge);for(let i=0;i<=3;i++)box(.08,.9,.08,M.steel,s+i*L/3,.45,z,bridge);}
   // Aufzug-Kabine: Boden mit Geländer, zur Rakete hin offen
   box(1.4,.12,1.4,M.dark,0,-.06,0,cabin);
   box(.08,.9,1.4,M.steel,-.68,.45,0,cabin);box(1.4,.9,.08,M.steel,0,.45,-.68,cabin);box(1.4,.9,.08,M.steel,0,.45,.68,cabin);
   T.add(cabin);
 }
 
-// Zwei Stufen wie in KSP: unten die große Stufe 1 mit Flossen, oben Stufe 2 mit Fenster, Tür und kleinem Triebwerk
-const SEP_Y=4.2, S2_BASE=3.7;
+// ---------- Baukasten: Raketenteile für die Montagehalle (VAB) ----------
+// Jedes Teil wird mit seiner Unterkante bei y = 0 gebaut und hat eine Höhe h.
+// Wie in KSP setzt man die Teile zu einem Stapel zusammen: unten das Triebwerk, oben die Kapsel.
+// Ein Trenner schließt einen Abschnitt ab – beim Fliegen wird daraus eine Stufe.
+const PART_LIST=[
+  {id:'engine-l', name:'Triebwerk „Plasma“', cat:'Triebwerk', icon:'🔥', h:1.0,  r:1.0,  thrust:26},
+  {id:'engine-s', name:'Triebwerk „Funke“',  cat:'Triebwerk', icon:'🔥', h:.55,  r:.62,  thrust:12},
+  {id:'tank-l',   name:'Tank groß',          cat:'Tank',      icon:'🛢️', h:3.0,  r:1.14, fuel:70},
+  {id:'tank-m',   name:'Tank mittel',        cat:'Tank',      icon:'🛢️', h:1.5,  r:1.1,  fuel:40},
+  {id:'tank-s',   name:'Tank klein',         cat:'Tank',      icon:'🛢️', h:.9,   r:1.0,  fuel:20},
+  {id:'decoupler',name:'Trenner',            cat:'Technik',   icon:'✂️', h:.35,  r:1.14, decouple:true},
+  {id:'fins',     name:'Flossen',            cat:'Technik',   icon:'🪁', h:.25,  r:1.15, fins:true, foot:2.2},
+  {id:'legs',     name:'Landebeine',         cat:'Technik',   icon:'🦵', h:.25,  r:1.12, legs:true},
+  {id:'pod',      name:'Kapsel',             cat:'Kapsel',    icon:'🧑‍🚀', h:2.2,  r:1.08, pod:true, door:.6, info:'Fenster und Tür'},
+  {id:'pod-big',  name:'Große Kapsel',       cat:'Kapsel',    icon:'🛰️', h:2.9,  r:1.28, pod:true, door:.7, info:'zwei Fenster'},
+  {id:'nose',     name:'Spitze',             cat:'Kapsel',    icon:'🔺', h:1.4,  r:1.05, info:'leichter Abschluss'},
+];
+const PARTS={};for(const p of PART_LIST)PARTS[p.id]=p;
+// Standardrakete: zwei Stufen wie bisher, nur jetzt aus Teilen gesteckt
+const DEFAULT_DESIGN=['engine-l','fins','tank-l','decoupler','engine-s','legs','tank-m','pod'];
+let design=DEFAULT_DESIGN.slice();
 // Körper aus Profillinien: [[Radius, Höhe], …] – rund statt facettiert
 function lathe(pts,seg){return new THREE.LatheGeometry(pts.map(q=>new THREE.Vector2(Math.max(.002,q[0]),q[1])),seg||40);}
 // Beschriftung als Decal (wird wie Farbe beleuchtet)
@@ -663,86 +746,183 @@ function flameGroup(r,len){
   flame.visible=false;
   return flame;
 }
-function makeRocket(){
-  const g=new THREE.Group(), s1=new THREE.Group(), s2=new THREE.Group();g.add(s1,s2);
-  const add=(p,geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o;};
-  const ringP=(p,rr,tube,y,m,seg)=>{const o=new THREE.Mesh(new THREE.TorusGeometry(rr,tube,8,seg||40),m);o.rotation.x=Math.PI/2;o.position.y=y;o.castShadow=true;p.add(o);return o;};
-
-  // ---------- Stufe 1: großer Tank, Triebwerk mit Glocke, Flossen als Standfüße ----------
-  // Tank von 0.95 bis 4.2, unten und oben gerundet, mit Blechen, Schweissnähten und rotem Ring
-  add(s1,lathe([[.001,.95],[1.0,.95],[1.08,1.06],[1.13,1.35],[1.14,3.75],[1.11,4.02],[1.0,4.16],[.001,4.2]],44),M.hull,0,0,0);
-  add(s1,new THREE.CylinderGeometry(1.02,1.02,.16,32),M.heat,0,.99,0);          // Motorspant
-  ringP(s1,1.145,.035,1.9,M.dark);ringP(s1,1.145,.035,3.05,M.dark);
-  ringP(s1,1.15,.05,3.62,M.red);                                               // roter Ring
-  ringP(s1,1.12,.04,4.13,M.dark);                                              // Trennring oben
-  add(s1,new THREE.BoxGeometry(.1,2.5,.14),M.dark,1.1,2.5,0);                   // Kabelkanal
-  add(s1,new THREE.CylinderGeometry(.07,.07,.5,10),M.copper,-.75,1.15,.75).rotation.z=.25;
-  // Triebwerk: Glocke, Pumpe, Kardan, Leitungen
-  add(s1,lathe([[.34,.98],[.38,.76],[.46,.53],[.56,.3],[.64,.12],[.66,.02]],30),bellMat,0,0,0);
-  add(s1,new THREE.CylinderGeometry(.66,.62,.06,30),M.dark,0,.02,0);            // Düsenrand
-  add(s1,new THREE.CylinderGeometry(.42,.5,.34,24),M.grey,0,1.14,0);            // Pumpe
-  add(s1,new THREE.SphereGeometry(.24,16,12),M.dark,0,.95,0);                   // Kardan
-  for(const a of [.6,2.5,4.2])add(s1,new THREE.CylinderGeometry(.045,.045,.5,8),M.copper,Math.cos(a)*.42,1.2,Math.sin(a)*.42);
-  // Flossen (zugleich Standbeine), mit farbiger Spitze und Fuß
-  const sh=new THREE.Shape();
-  sh.moveTo(.95,1.75);sh.lineTo(2.05,.35);sh.lineTo(2.05,0);sh.lineTo(1.7,0);sh.lineTo(.95,.9);sh.lineTo(.95,1.75);
-  const fg=new THREE.ExtrudeGeometry(sh,{depth:.12,bevelEnabled:true,bevelSize:.02,bevelThickness:.02,bevelSegments:1});
-  fg.translate(0,0,-.06);
-  for(let i=0;i<4;i++){
-    const grp=new THREE.Group();grp.rotation.y=Math.PI/4+i*Math.PI/2;s1.add(grp);
-    const f=new THREE.Mesh(fg,M.white);f.castShadow=f.receiveShadow=true;grp.add(f);
-    const tip=new THREE.Mesh(new THREE.BoxGeometry(.1,.55,.14),M.red);tip.position.set(2.02,.3,0);tip.castShadow=true;grp.add(tip);
-    const foot=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,.06,12),M.dark);foot.position.set(1.85,.03,0);grp.add(foot);
+// Ein Teil bauen: Meshes kommen in parent (Unterkante bei y = 0). Flamme und Beine werden zurückgegeben.
+function buildPart(id,parent){
+  const p=PARTS[id],res={},R=p.r,h=p.h;
+  const add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o;};
+  const ringP=(rr,tube,y,m,seg)=>{const o=new THREE.Mesh(new THREE.TorusGeometry(rr,tube,8,seg||40),m);o.rotation.x=Math.PI/2;o.position.y=y;o.castShadow=true;parent.add(o);return o;};
+  switch(id){
+    // ---------- Triebwerke: Glocke, Pumpe, Leitungen ----------
+    case 'engine-l':{
+      add(lathe([[.34,.8],[.4,.62],[.48,.44],[.58,.24],[.66,.08],[.68,.01]],30),bellMat,0,0,0);
+      add(new THREE.CylinderGeometry(.68,.64,.06,30),M.dark,0,.03,0);            // Düsenrand
+      add(new THREE.CylinderGeometry(.5,.6,.22,24),M.grey,0,.9,0);               // Pumpe
+      add(new THREE.SphereGeometry(.22,16,12),M.dark,0,.79,0);                   // Kardan
+      for(const a of [.6,2.5,4.2])add(new THREE.CylinderGeometry(.04,.04,.34,8),M.copper,Math.cos(a)*.4,.92,Math.sin(a)*.4);
+      res.flame=flameGroup(1,1);res.flame.position.y=.02;parent.add(res.flame);
+      break;
+    }
+    case 'engine-s':{
+      add(lathe([[.22,.5],[.26,.38],[.33,.2],[.42,.04],[.44,.01]],26),bellMat,0,0,0);
+      add(new THREE.CylinderGeometry(.44,.4,.05,24),M.dark,0,.02,0);
+      add(new THREE.CylinderGeometry(.3,.36,.12,18),M.grey,0,.47,0);
+      res.flame=flameGroup(.6,.75);res.flame.position.y=-.02;parent.add(res.flame);
+      break;
+    }
+    // ---------- Tanks: gerundete Blechrümpfe mit Nähten, Ring und Kabelkanal ----------
+    case 'tank-l': case 'tank-m': case 'tank-s':{
+      add(lathe([[.001,0],[R*.9,0],[R,.12],[R,h-.12],[R*.9,h],[.001,h]],44),M.hull,0,0,0);
+      add(new THREE.CylinderGeometry(R*.55,R*.55,.08,24),M.grey,0,.04,0);       // Anschluss unten
+      add(new THREE.CylinderGeometry(R*.55,R*.55,.08,24),M.grey,0,h-.04,0);     // Anschluss oben
+      ringP(R+.005,.028,h*.32,M.dark);ringP(R+.005,.028,h*.68,M.dark);
+      if(id!=='tank-s')ringP(R+.015,.045,h*.5,M.red);
+      add(new THREE.BoxGeometry(.1,h*.7,.13),M.dark,R*.98,h*.5,0);              // Kabelkanal
+      if(id==='tank-l'){const dc=decal('MP-1',.9,.24);dc.position.set(0,h*.42,-R-.01);dc.rotation.y=Math.PI;parent.add(dc);}
+      break;
+    }
+    // ---------- Trenner mit Sprengbolzen und Zwischenstufe über dem Triebwerk ----------
+    case 'decoupler':{
+      add(new THREE.CylinderGeometry(R,R,h,32),M.dark,0,h/2,0);
+      ringP(R+.02,.04,h*.5,M.stripe);
+      for(let i=0;i<8;i++){const a=i*Math.PI/4;add(new THREE.CylinderGeometry(.03,.03,.05,6),M.grey,Math.cos(a)*(R+.01),h*.8,Math.sin(a)*(R+.01));}
+      const sh=new THREE.Mesh(new THREE.CylinderGeometry(R+.03,R+.03,.62,36,1,true),M.dark);
+      sh.position.y=h+.31;sh.castShadow=true;parent.add(sh);
+      ringP(R+.035,.03,h+.62,M.grey);
+      break;
+    }
+    // ---------- Flossen: sitzen am unteren Rand, reichen nach unten um das Triebwerk ----------
+    case 'fins':{
+      const sh=new THREE.Shape();
+      sh.moveTo(.96,.25);sh.lineTo(2.05,-.55);sh.lineTo(2.05,-.95);sh.lineTo(1.6,-.95);sh.lineTo(.96,-.35);sh.lineTo(.96,.25);
+      const fg=new THREE.ExtrudeGeometry(sh,{depth:.12,bevelEnabled:true,bevelSize:.02,bevelThickness:.02,bevelSegments:1});
+      fg.translate(0,0,-.06);
+      for(let i=0;i<4;i++){
+        const grp=new THREE.Group();grp.rotation.y=Math.PI/4+i*Math.PI/2;parent.add(grp);
+        const f=new THREE.Mesh(fg,M.white);f.castShadow=f.receiveShadow=true;grp.add(f);
+        const tip=new THREE.Mesh(new THREE.BoxGeometry(.1,.4,.14),M.red);tip.position.set(2.02,-.75,0);tip.castShadow=true;grp.add(tip);
+        const foot=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,.06,12),M.dark);foot.position.set(1.85,-.93,0);grp.add(foot);
+      }
+      add(new THREE.CylinderGeometry(R,R,.14,24),M.dark,0,.07,0);
+      break;
+    }
+    // ---------- Landebeine: klappen erst nach der Trennung aus ----------
+    case 'legs':{
+      add(new THREE.CylinderGeometry(R,R,.16,24),M.dark,0,.08,0);
+      const lg=new THREE.Group();parent.add(lg);res.legs=lg;
+      for(let i=0;i<3;i++){
+        const a=i*Math.PI*2/3+Math.PI/6,ca=Math.cos(a),sa=Math.sin(a);
+        const hinge=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.16,8),M.grey);
+        hinge.rotation.z=Math.PI/2;hinge.position.set(ca*(R-.05),.2,sa*(R-.05));lg.add(hinge);
+        const top=new V(ca*(R-.05),.18,sa*(R-.05)), ff=new V(ca*(R+.8),-.55,sa*(R+.8)), d=top.clone().sub(ff);
+        const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.045,d.length(),8),M.grey);
+        leg.position.copy(top).add(ff).multiplyScalar(.5);leg.quaternion.setFromUnitVectors(UP,d.normalize());leg.castShadow=true;lg.add(leg);
+        const piston=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,d.length()*.45,6),M.copper);
+        piston.position.copy(top).lerp(ff,.3);piston.quaternion.copy(leg.quaternion);lg.add(piston);
+        const foot=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,.08,14),M.dark);foot.position.copy(ff);foot.castShadow=true;lg.add(foot);
+      }
+      lg.visible=false;
+      break;
+    }
+    // ---------- Kapseln: gerundeter Körper, Hitzeschild, Fenster, Tür, Steuerdüsen ----------
+    case 'pod': case 'pod-big':{
+      const big=id==='pod-big';
+      add(lathe([[.001,0],[R*.96,0],[R,.18],[R,h*.6],[R*.97,h*.7],[R*.86,h*.8],[R*.66,h*.89],[R*.4,h*.95],[.001,h]],44),M.hull,0,0,0);
+      add(new THREE.CylinderGeometry(R*.95,R*1.01,.16,32),M.heat,0,.08,0);
+      add(new THREE.ConeGeometry(R*.55,.2,26),M.heat,0,-.02,0).rotation.x=Math.PI;
+      ringP(R*.92,.035,h*.6,M.grey);
+      for(const s of (big?[-1,1]:[-1])){
+        add(new THREE.CircleGeometry(.36,26),M.black,0,h*.4,s*R*.93).rotation.y=s<0?Math.PI:0;
+        add(new THREE.CircleGeometry(.33,26),M.glass,0,h*.4,s*R*.95).rotation.y=s<0?Math.PI:0;
+        add(new THREE.TorusGeometry(.36,.05,8,28),M.grey,0,h*.4,s*R*.95);
+        add(new THREE.TorusGeometry(.42,.018,6,28),M.dark,0,h*.4,s*R*.94);
+      }
+      add(new THREE.BoxGeometry(.07,1.1,.82),M.grey,-R*.97,h*.3,0);                       // Tür
+      add(new THREE.BoxGeometry(.09,.15,.13),M.dark,-R*1.02,h*.3,.27);                    // Griff
+      for(const yy of [h*.3+.44,h*.3-.44])add(new THREE.BoxGeometry(.05,.1,.12),M.dark,-R*1.0,yy,-.3);
+      for(let i=0;i<4;i++)add(new THREE.BoxGeometry(.05,.05,.42),M.grey,-R*.99,h*.3-1.0+i*.26,0);   // Leiter
+      for(const a of [.8,2.35,3.94,5.5]){                                                 // Steuerdüsen
+        const cx=Math.cos(a)*R*.9,cz=Math.sin(a)*R*.9;
+        const b=add(new THREE.BoxGeometry(.18,.26,.16),M.white,cx,h*.7,cz);b.rotation.y=-a;
+        for(const t of [-1,0,1]){const n=add(new THREE.ConeGeometry(.03,.08,6),M.dark,cx*1.05,h*.7+t*.06,cz*1.05);n.rotation.z=Math.PI/2;n.rotation.y=-a;}
+      }
+      add(new THREE.CylinderGeometry(.014,.014,.3,6),M.grey,R*.3,h*.96,0);                // Antenne
+      add(new THREE.SphereGeometry(.045,8,6),M.red,R*.3,h*.96+.16,0);
+      if(big)add(new THREE.CylinderGeometry(.44,.48,.16,24),M.grey,0,h*.96,0);            // Dockring
+      break;
+    }
+    case 'nose':{
+      add(lathe([[.001,0],[R,0],[R,.15],[R*.96,.4],[R*.86,.7],[R*.68,1.0],[R*.42,1.25],[R*.18,1.38],[.001,1.4]],36),M.hull,0,0,0);
+      add(new THREE.CylinderGeometry(R*1.01,R*1.01,.1,32),M.red,0,.09,0);
+      add(new THREE.SphereGeometry(.045,8,6),M.grey,0,1.42,0);
+      break;
+    }
   }
-  const dc=decal('MP-1',.9,.24);dc.position.set(0,2.6,-1.14);dc.rotation.y=Math.PI;s1.add(dc);
-  const flame=flameGroup(1,1);flame.position.y=.05;s1.add(flame);
-  // ---------- Stufe 2: kleines Triebwerk, Tank mit Fenster und Tür, Kapselspitze ----------
-  add(s2,lathe([[.24,4.2],[.28,4.0],[.36,3.84],[.44,3.72]],26),bellMat,0,0,0);   // Triebwerk (bis zur Trennung versteckt)
-  add(s2,lathe([[.001,4.2],[1.02,4.2],[1.08,4.34],[1.1,6.5],[1.07,6.66],[.001,6.7]],40),M.hull,0,0,0);
-  add(s2,new THREE.CylinderGeometry(.98,.98,.13,28),M.heat,0,4.24,0);
-  ringP(s2,1.11,.03,4.9,M.dark);ringP(s2,1.11,.045,6.58,M.red);
-  add(s2,new THREE.BoxGeometry(.09,1.9,.12),M.dark,1.07,5.4,0);
-  // Kapselspitze: Ogive mit Antenne
-  add(s2,lathe([[.001,6.7],[1.06,6.7],[1.02,6.95],[.94,7.6],[.78,8.2],[.54,8.72],[.28,9.1],[.002,9.24]],40),M.white,0,0,0);
-  add(s2,new THREE.CylinderGeometry(1.07,1.07,.12,32),M.red,0,6.76,0);
-  add(s2,new THREE.CylinderGeometry(.02,.02,.42,6),M.grey,0,9.3,0);
-  add(s2,new THREE.SphereGeometry(.05,10,8),M.red,0,9.5,0);
-  // Fenster (zur Kamera, -Z) mit Rahmen, Glas und dunklem Innenraum
-  add(s2,new THREE.CircleGeometry(.44,28),M.black,0,5.3,-1.075).rotation.y=Math.PI;
-  add(s2,new THREE.CircleGeometry(.4,28),M.glass,0,5.3,-1.1).rotation.y=Math.PI;
-  add(s2,new THREE.TorusGeometry(.44,.06,8,30),M.grey,0,5.3,-1.1);
-  add(s2,new THREE.TorusGeometry(.5,.02,6,30),M.dark,0,5.3,-1.09);
-  // Tür (zum Kran, -X) mit Griff, Scharnieren und Leiter
-  add(s2,new THREE.BoxGeometry(.07,1.2,.86),M.grey,-1.08,DOOR_Y+.05,0);
-  add(s2,new THREE.BoxGeometry(.1,.16,.14),M.dark,-1.13,DOOR_Y+.05,.3);
-  for(const yy of [DOOR_Y+.55,DOOR_Y-.5])add(s2,new THREE.BoxGeometry(.05,.12,.14),M.dark,-1.1,yy,-.34);
-  for(let i=0;i<5;i++)add(s2,new THREE.BoxGeometry(.05,.05,.5),M.grey,-1.06,DOOR_Y-1.0+i*.3,0);
-  // Steuerdüsen (RCS) am Tank
-  for(const a of [.9,2.4,4.0,5.5]){
-    const cx=Math.cos(a)*1.02,cz=Math.sin(a)*1.02;
-    const b=add(s2,new THREE.BoxGeometry(.18,.28,.16),M.white,cx,4.7,cz);b.rotation.y=-a;
-    for(const s of [-1,0,1]){const n=add(s2,new THREE.ConeGeometry(.03,.09,6),M.dark,cx*1.06,4.7+s*.06,cz*1.06);n.rotation.z=Math.PI/2;n.rotation.y=-a;}
-  }
-  // Landebeine: klappen erst nach der Trennung aus
-  const legs=new THREE.Group();s2.add(legs);
-  for(let i=0;i<3;i++){
-    const a=i*Math.PI*2/3+Math.PI/6,ca=Math.cos(a),sa=Math.sin(a);
-    const hinge=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.16,8),M.grey);
-    hinge.rotation.z=Math.PI/2;hinge.position.set(ca*1.05,S2_BASE+1.35,sa*1.05);legs.add(hinge);
-    const top=new V(ca*1.05,S2_BASE+1.3,sa*1.05), ft=new V(ca*1.62,S2_BASE+.12,sa*1.62), d=top.clone().sub(ft);
-    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.06,.05,d.length(),8),M.grey);
-    leg.position.copy(top).add(ft).multiplyScalar(.5);leg.quaternion.setFromUnitVectors(UP,d.normalize());leg.castShadow=true;legs.add(leg);
-    const piston=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,d.length()*.45,6),M.copper);
-    piston.position.copy(top).lerp(ft,.3);piston.quaternion.copy(leg.quaternion);legs.add(piston);
-    const foot=new THREE.Mesh(new THREE.CylinderGeometry(.2,.24,.09,14),M.dark);foot.position.copy(ft);foot.castShadow=true;legs.add(foot);
-  }
-  legs.visible=false;
-  const flame2=flameGroup(.62,.7);flame2.position.y=SEP_Y-.45;s2.add(flame2);
-  const light=new THREE.PointLight(0x8fa8ff,0,40,2);light.position.y=-1.5;g.add(light);
-  scene.add(g);
-  return {g,s1,s2,legs,flame,flame2,light};
+  return res;
 }
-const rocket=makeRocket();
+
+// ---------- Der Stapel: aus den Teilen werden Stufen (unten → oben) ----------
+function buildStack(list){
+  const g=new THREE.Group(),sections=[];
+  let y=0,door=0,sec=null,foot=1.6;
+  const newSec=()=>{sec={group:new THREE.Group(),y0:y,h:0,thrust:0,fuelBase:0,fuelMax:0,fuel:0,flames:[],legs:null};sec.group.position.y=y;g.add(sec.group);sections.push(sec);};
+  for(const id of list){
+    const p=PARTS[id];if(!p)continue;
+    if(!sec)newSec();
+    const pg=new THREE.Group();pg.position.y=y-sec.y0;sec.group.add(pg);
+    const res=buildPart(id,pg)||{};
+    if(p.thrust)sec.thrust+=p.thrust;
+    if(res.flame)sec.flames.push(res.flame);
+    if(p.fuel)sec.fuelBase+=p.fuel;
+    if(res.legs)sec.legs=res.legs;
+    if(p.pod)door=y+p.door;
+    foot=Math.max(foot,p.foot||p.r+.5);
+    y+=p.h;sec.h=y-sec.y0;
+    if(p.decouple)sec=null;               // ab hier beginnt die nächste Stufe
+  }
+  const fk=fuelK();
+  for(const s of sections){s.fuelMax=Math.max(1,Math.round(s.fuelBase*fk));s.fuel=s.fuelMax;if(s.legs)s.legs.visible=false;}
+  const height=Math.max(1,y);
+  return {g,sections,height,doorY:door||height*.65,foot,
+    thrust:sections.reduce((a,s)=>a+s.thrust,0),fuel:sections.reduce((a,s)=>a+s.fuelBase,0)};
+}
+
+// Die Rakete am Startplatz. rocket.sections sind die Stufen, rocket.g hängt an RK.pos.
+const rocket={g:new THREE.Group(),sections:[],height:9.1,doorY:7.5,foot:2.2,thrust:0,fuelMax:0,
+  light:new THREE.PointLight(0x8fa8ff,0,40,2)};
+rocket.light.position.y=-1.5;rocket.g.add(rocket.light);scene.add(rocket.g);
+const droppedList=[];                    // abgetrennte Stufen, die herunterfallen
+function disposeGroup(o){o.traverse(c=>{if(c.geometry)c.geometry.dispose();});}
+function clearDropped(){
+  for(const b of droppedList)if(b.o.parent)b.o.parent.remove(b.o);
+  droppedList.length=0;
+}
+// Brücke des Krans auf die Türhöhe der Kapsel setzen
+function placeBridge(){
+  if(bridge)bridge.position.y=clamp(rocket.doorY,1.5,TOWER_H+.5);
+}
+// Rakete aus dem Bauplan der Montagehalle zusammensetzen
+function mountRocket(){
+  clearDropped();
+  for(const s of rocket.sections){if(s.group.parent)s.group.parent.remove(s.group);disposeGroup(s.group);}
+  for(const c of rocket.g.children.slice())if(c!==rocket.light)rocket.g.remove(c);
+  const st=buildStack(design);
+  rocket.g.add(st.g);
+  rocket.sections=st.sections;rocket.height=st.height;rocket.doorY=st.doorY;rocket.foot=st.foot;
+  rocket.thrust=st.thrust;rocket.fuelMax=st.fuel;
+  placeBridge();
+}
+// Höhe des noch fliegenden Stapels ab der aktuellen Stufe
+function activeHeight(){
+  let h=0;
+  for(let i=RK.sect;i<rocket.sections.length;i++)h+=rocket.sections[i].h;
+  return Math.max(1,h);
+}
+// Flammen nur an der Stufe zeigen, die gerade fliegt
+function rocketFlamesOn(burn){
+  const rsec=rocket.sections[RK.sect];
+  for(const s of rocket.sections)for(const f of s.flames)f.visible=!!burn&&s===rsec;
+  return rsec;
+}
 
 // ---------- Planeten bauen (grob, als Ganzes) ----------
 // Die grobe Kugel zeigt den Planeten aus der Ferne. In der Nähe liegt darüber ein feines Gebiet
@@ -1067,25 +1247,21 @@ const ssto=makeSSTO();
 
 // ---------- Fahrzeuge ----------
 function makeVeh(kind,model){return {kind,model,pos:new V(),vel:new V(),q:new THREE.Quaternion(),landed:true,alive:true,thrust:false,onBase:true,gs:0,pa:0,pl:HOME,
-  fuel:0,stage:1,fuel1:0,fuel2:0,vtol:false,lift:0};}
-// Treibstoff in Sekunden Vollgas
-const S1_THRUST=26, S2_THRUST=15;
+  fuel:0,sect:0,vtol:false,lift:0};}
 // auf großen Planeten braucht man viel mehr Schwung zum Wegkommen, darum wächst der Tank mit der Planetengröße
 // Treibstoff wächst linear mit dem Planeten (bei Radius 300 km etwa 116-fach, bei 600 km etwa 231-fach)
 const fuelK=()=>Math.max(1,HOME.R/2600);
-const S1F=()=>42*fuelK(), S2F=()=>80*fuelK(), PF=()=>150*fuelK();
+const PF=()=>150*fuelK();
 const RK=makeVeh('rocket',rocket), PL=makeVeh('plane',ssto);
 const VEH=[RK,PL];
-let dropped=null;   // abgetrennte Stufe 1, die herunterfällt
 const m4=new THREE.Matrix4();
 function basisQ(q,x,y,z){m4.makeBasis(x,y,z);return q.setFromRotationMatrix(m4);}
 function resetRocket(){
+  mountRocket();                       // Rakete aus dem Bauplan der Montagehalle neu zusammensetzen
   RK.pos.copy(padGroup.position);RK.q.copy(padGroup.quaternion);
-  RK.vel.set(0,0,0);Object.assign(RK,{landed:true,onBase:true,alive:true,thrust:false,pl:HOME,stage:1,fuel1:S1F(),fuel2:S2F(),emptyHint:0});
-  // Stufe 1 wieder unter Stufe 2 setzen
-  if(dropped){scene.remove(dropped.o);dropped=null;}
-  rocket.g.add(rocket.s1);rocket.s1.position.set(0,0,0);rocket.s1.quaternion.identity();rocket.s1.visible=true;
-  rocket.s2.position.y=0;rocket.legs.visible=false;
+  RK.vel.set(0,0,0);
+  Object.assign(RK,{landed:true,onBase:true,alive:true,thrust:false,pl:HOME,sect:0,emptyHint:0});
+  rocket.g.position.copy(RK.pos);rocket.g.quaternion.copy(RK.q);
   rocket.g.visible=true;
 }
 function resetPlane(){
@@ -1295,7 +1471,8 @@ const _vp=new V();
 function treeHit(v){
   const pl=nearest(v.pos);if(!patch.on||patch.pl!==pl)return false;
   if(v.pos.distanceTo(pl.c)-pl.R>pl.HS*12+50)return false;
-  const pts=v.kind==='rocket'?[[0,0,0],[0,3,0],[0,6.5,0]]:[[0,0,6],[0,0,0],[0,0,-6],[3.5,0,-2],[-3.5,0,-2]], r=v.kind==='rocket'?1.1:1.6;
+  const H=v.kind==='rocket'?activeHeight():0;
+  const pts=v.kind==='rocket'?[[0,0,0],[0,H*.5,0],[0,H,0]]:[[0,0,6],[0,0,0],[0,0,-6],[3.5,0,-2],[-3.5,0,-2]], r=v.kind==='rocket'?1.1:1.6;
   let hit=false;
   for(const p of pts){
     _vp.set(p[0],p[1],p[2]).applyQuaternion(v.q).add(v.pos).sub(pl.c);
@@ -1447,9 +1624,15 @@ function capsEvt(e){
 }   // E: einsteigen / Rakete aussteigen · F: SSTO aussteigen
 function setKey(e,on){const k=map[e.code];if(!k)return;e.preventDefault();keys[k]=on;if(caps[k])document.getElementById(caps[k]).classList.toggle('on',on);}
 addEventListener('keydown',e=>{
+  if(vabOpen){                                  // in der Montagehalle gehört die Tastatur der Halle
+    e.preventDefault();
+    if(e.code==='Escape'||e.code==='KeyB'||e.code==='Enter') closeVab();
+    return;
+  }
   capsEvt(e);
   if(e.code==='Tab')e.preventDefault();
   if(!e.repeat){
+    if(e.code==='KeyB') openVab();
     if(e.code==='KeyV'&&mode==='walk'){
       if(firstPerson){firstPerson=false;secondPerson=true;}else if(secondPerson)secondPerson=false;else firstPerson=true;
       hero.g.visible=!firstPerson;snapCam=true;updateInfo();
@@ -1496,7 +1679,7 @@ addEventListener('pointerup',()=>{dragging=false;});
 renderer.domElement.addEventListener('dblclick',()=>{if(mapOn){mapFace();mapDist=mapDefault(mapTgt);}else orbYaw=orbPitch=0;});
 const start=document.getElementById('start');
 start.addEventListener('click',()=>{start.classList.add('hide');window.focus();initAudio();if(AC&&AC.state==='suspended')AC.resume();});
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);updatePtScale();});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);updatePtScale();if(vabOpen)vabResize();});
 
 // ---------- Anzeigen ----------
 const zone=document.getElementById('zone'), zoneTxt=zone.querySelector('span');
@@ -1572,7 +1755,6 @@ function pushOut(center,r){
 }
 // Kollisionskreise zu Fuß, in der Ebene des Fahrzeugs (x rechts, y hoch, z vorn), Angaben in Metern.
 // Die Rakete steht auf ihren Flossen (Radius 2,07 m), das SSTO liegt mit Rumpf und Deltaflügeln auf dem Boden.
-const ROCKET_FOOT_R=2.2;
 const PLANE_FOOT=[
   // Rumpf von der Nase bis zum Heck
   {p:new V(0,0,7.0),r:1.55},{p:new V(0,0,3.6),r:1.7},{p:new V(0,0,0),r:1.8},
@@ -1598,7 +1780,7 @@ function updateWalk(dt,now){
   // Hindernisse: Kran, Rakete (Triebwerk, Flossen, Standfüße) und SSTO (Rumpf und Flügel)
   const towerBase=padLocal(TOWER_X,0,0);
   if(cur===HOME)pushOut(towerBase,1.3);
-  if(RK.alive&&RK.landed&&RK.pl===cur)pushOut(RK.pos,ROCKET_FOOT_R);
+  if(RK.alive&&RK.landed&&RK.pl===cur)pushOut(RK.pos,rocket.foot);
   if(PL.alive&&PL.landed&&PL.pl===cur)
     for(const f of PLANE_FOOT)pushOut(hit.copy(f.p).applyQuaternion(PL.q).add(PL.pos),f.r);
   treePushHero();
@@ -1621,7 +1803,7 @@ function updateWalk(dt,now){
   const nearRocket=RK.alive&&!RK.onBase&&RK.landed&&RK.pl===cur&&heroPos.distanceTo(RK.pos)<4.8;
   const nearPlane=PL.alive&&PL.landed&&PL.gs<1&&PL.pl===cur&&heroPos.distanceTo(PL.pos)<9.5;
   if(performance.now()<flagHintUntil);
-  else if(nearTower) hint('<b>E</b> mit dem Kran zur Rakete');
+  else if(nearTower) hint('<b>E</b> mit dem Kran zur Rakete · <b>B</b> bauen');
   else if(nearRocket) hint('<b>E</b> in die Rakete einsteigen');
   else if(nearPlane) hint('<b>E</b> ins SSTO einsteigen');
   else if(hintTimer<=0) hint('');
@@ -1640,10 +1822,11 @@ function startBoard(){
   firstPerson=false;hero.g.visible=true;hint('');
 }
 function updateBoard(dt,now){
+  const boardY=clamp(rocket.doorY,1.5,TOWER_H+.5);
   board.t+=dt;const T=board.t,L=tmp2;let walking=false,yaw=Math.PI/2,lift=0;
   if(T<.8){const s=T/.8;L.copy(board.from).lerp(tmp.set(TOWER_X,0,0),s);walking=true;yaw=Math.atan2(TOWER_X-board.from.x,-board.from.z);}
-  else if(T<3.2){const s=(T-.8)/2.4;lift=DOOR_Y*s*s*(3-2*s);L.set(TOWER_X,lift,0);}
-  else if(T<4.5){const s=(T-3.2)/1.3;lift=DOOR_Y;L.set(lerp(TOWER_X,-1.25,s),DOOR_Y,0);walking=true;}
+  else if(T<3.2){const s=(T-.8)/2.4;lift=boardY*s*s*(3-2*s);L.set(TOWER_X,lift,0);}
+  else if(T<4.5){const s=(T-3.2)/1.3;lift=boardY;L.set(lerp(TOWER_X,-1.25,s),boardY,0);walking=true;}
   else{enterVehicle(RK);return;}
   if(T>=.8) cabin.position.y=lift;
   heroPos.copy(padGroup.localToWorld(L));
@@ -1760,16 +1943,20 @@ function apStep(v,dt,maxA){
 }
 
 function updateRocket(dt){
-  const v=RK;
+  const v=RK,secs=rocket.sections,sec=secs[v.sect];
+  if(!sec) return;
   if(AP.on&&v.landed)apOff('🤖 Gelandet auf '+v.pl.name+'! <b>E</b> aussteigen');
   nose.set(0,1,0).applyQuaternion(v.q);
   const apOn=AP.on;
   if(apOn){
-    if(v.stage===1&&v.fuel1<=0)stage();
-    const fk=v.stage===1?'fuel1':'fuel2',nw=apWarp(v);let f=0;AP.warpN=nw;
-    for(let i=0;i<nw;i++)f=apStep(v,dt,v.stage===1?S1_THRUST:S2_THRUST);
+    if(v.sect<secs.length-1&&sec.fuel<=0)stage();
+    const s2=secs[v.sect],nw=apWarp(v);let f=0;AP.warpN=nw;
+    for(let i=0;i<nw;i++)f=apStep(v,dt,Math.max(1,s2.thrust));
     v.thrust=f>.04;
-    if(v.thrust){if(v[fk]>0)v[fk]=Math.max(0,v[fk]-dt*f*nw);else if(!AP.reserve){AP.reserve=true;hint('🤖 Tank leer – der Autopilot nimmt den Reservetank');hintTimer=3;}}
+    if(v.thrust){
+      if(s2.fuel>0)s2.fuel=Math.max(0,s2.fuel-dt*f*nw);
+      else if(!AP.reserve){AP.reserve=true;hint('🤖 Tank leer – der Autopilot nimmt den Reservetank');hintTimer=3;}
+    }
     nose.set(0,1,0).applyQuaternion(v.q);
   }
   if(!apOn&&!v.landed){
@@ -1779,15 +1966,15 @@ function updateRocket(dt){
     if(side) v.q.multiply(qTmp.setFromAxisAngle(AZ,-side*TURN*dt));
     v.q.normalize();nose.set(0,1,0).applyQuaternion(v.q);
   }
-  const thr=v.stage===1?S1_THRUST:S2_THRUST, fk=v.stage===1?'fuel1':'fuel2';
+  const thr=sec.thrust;
   const pl=nearest(v.pos);
   if(!apOn){
-  v.thrust=burnKey()&&v[fk]>0;
-  if(burnKey()&&v[fk]<=0&&!v.emptyHint){
+  v.thrust=burnKey()&&thr>0&&sec.fuel>0;
+  if(burnKey()&&thr>0&&sec.fuel<=0&&!v.emptyHint){
     v.emptyHint=1;hintTimer=4;
-    hint(v.stage===1?'Stufe 1 ist leer! <b>Leertaste</b>: abtrennen':'⛽ Tank leer! <b>N</b> Notruf zurück');
+    hint(v.sect<secs.length-1?'Stufe '+(v.sect+1)+' ist leer! <b>Leertaste</b>: abtrennen':'⛽ Tank leer! <b>N</b> Notruf zurück');
   }
-  if(v.thrust) v[fk]=Math.max(0,v[fk]-dt);
+  if(v.thrust) sec.fuel=Math.max(0,sec.fuel-dt);
   radial.copy(v.pos).sub(pl.c).normalize();
   gravity(v.pos,gv);
   if(v.landed){
@@ -1801,7 +1988,7 @@ function updateRocket(dt){
   v.vel.addScaledVector(acc,dt);
   v.pos.addScaledVector(v.vel,dt);
   }
-  const speed=v.vel.length(), H=v.stage===1?ROCKET_H:ROCKET_H-S2_BASE;
+  const speed=v.vel.length(), H=activeHeight();
   for(const k of [.5*H,H]){
     pt.copy(v.pos).addScaledVector(nose,k);
     if(below(pl,pt)||(pl===HOME&&rocketHitsTower(pt))){explode();return;}
@@ -1812,42 +1999,50 @@ function updateRocket(dt){
     const tilt=Math.acos(Math.min(1,nose.dot(dir)));
     if(speed>CRASH||tilt>.6||lavaAt(pl,dir)){explode();return;}
     v.pos.copy(pl.c).addScaledVector(dir,gr);v.vel.set(0,0,0);v.landed=true;v.pl=pl;
-    v.onBase=pl===HOME&&onPad(dir)&&v.stage===1;
+    v.onBase=pl===HOME&&onPad(dir)&&v.sect===0;
     landedHint();
   }
 }
 
-// Stufentrennung: Stufe 1 fällt ab, Stufe 2 fliegt mit eigenem Triebwerk weiter
+// Stufentrennung wie in KSP: der unterste Abschnitt mit dem Trenner fällt ab, der Rest fliegt weiter
 function stage(){
-  const v=RK;
-  if(v.stage!==1||v.landed||!v.alive) return;
+  const v=RK,secs=rocket.sections;
+  if(v.landed||!v.alive||v.sect>=secs.length-1) return;
+  const sec=secs[v.sect],H=sec.h;
   nose.set(0,1,0).applyQuaternion(v.q);
-  rocket.g.updateMatrixWorld(true);
-  scene.attach(rocket.s1);
-  dropped={o:rocket.s1,vel:v.vel.clone().addScaledVector(nose,-3),w:randDir().multiplyScalar(.6),t:0};
-  v.pos.addScaledVector(nose,S2_BASE);
-  rocket.s2.position.y=-S2_BASE;rocket.legs.visible=true;
+  rocket.g.position.copy(v.pos);rocket.g.quaternion.copy(v.q);rocket.g.updateMatrixWorld(true);
+  scene.attach(sec.group);
+  droppedList.push({o:sec.group,vel:v.vel.clone().addScaledVector(nose,-3),w:randDir().multiplyScalar(.6),t:0});
+  // der Rest rückt nach: gleiche Stelle im All, nur der Ursprung wandert nach oben
+  v.pos.addScaledVector(nose,H);
+  for(let i=v.sect+1;i<secs.length;i++){
+    secs[i].y0-=H;secs[i].group.position.y=secs[i].y0;
+    if(secs[i].legs)secs[i].legs.visible=true;
+  }
+  v.sect++;v.emptyHint=0;v.vel.addScaledVector(nose,2);
   rocket.g.position.copy(v.pos);
-  v.stage=2;v.emptyHint=0;v.vel.addScaledVector(nose,2);
   boom(false);
   for(let i=0;i<60;i++){
     const d=randDir();
     smoke.spawn(tmp.copy(v.pos).addScaledVector(d,1.2),d.multiplyScalar(4).add(v.vel),.8+Math.random(),[.9,.9,.92],[.5,.5,.55],1,4,.6,.8,0);
   }
-  hint('🚀 <b>Stufe 1 abgetrennt!</b> Jetzt fliegt Stufe 2');hintTimer=2.5;
+  const rest=secs.length-v.sect;
+  hint('🚀 <b>Stufe '+v.sect+' abgetrennt!</b> '+(rest>1?'Jetzt fliegt Stufe '+(v.sect+1):'Landebeine aus'));hintTimer=2.5;
 }
 function updateDropped(dt){
-  const b=dropped;if(!b) return;
-  b.t+=dt;
-  b.vel.addScaledVector(gravity(b.o.position,gv),dt);
-  b.o.position.addScaledVector(b.vel,dt);
-  b.o.quaternion.multiply(qTmp.setFromAxisAngle(tmp3.copy(b.w).normalize(),b.w.length()*dt));
-  const pl=nearest(b.o.position),r=b.o.position.distanceTo(pl.c),dir=tmp3.copy(b.o.position).sub(pl.c).divideScalar(r);
-  if(r<solidR(pl,dir)+1){
-    b.o.position.copy(pl.c).addScaledVector(dir,solidR(pl,dir)+1);
-    blast(b.o.position.clone(),b.vel,.6);boom(false);
-    b.o.visible=false;dropped=null;
-  }else if(b.t>120){b.o.visible=false;dropped=null;}
+  for(let i=droppedList.length-1;i>=0;i--){
+    const b=droppedList[i];
+    b.t+=dt;
+    b.vel.addScaledVector(gravity(b.o.position,gv),dt);
+    b.o.position.addScaledVector(b.vel,dt);
+    b.o.quaternion.multiply(qTmp.setFromAxisAngle(tmp3.copy(b.w).normalize(),b.w.length()*dt));
+    const pl=nearest(b.o.position),r=b.o.position.distanceTo(pl.c),dir=tmp3.copy(b.o.position).sub(pl.c).divideScalar(r);
+    if(r<solidR(pl,dir)+1){
+      b.o.position.copy(pl.c).addScaledVector(dir,solidR(pl,dir)+1);
+      blast(b.o.position.clone(),b.vel,.6);boom(false);
+      b.o.visible=false;droppedList.splice(i,1);
+    }else if(b.t>120){b.o.visible=false;droppedList.splice(i,1);}
+  }
 }
 
 // SSTO: am Boden rollen und lenken, mit genug Tempo abheben, in der Luft wie ein Flugzeug, im All wie eine Rakete
@@ -2008,7 +2203,7 @@ function explode(){
   const v=veh;apOff();
   v.alive=false;v.thrust=false;v.model.g.visible=false;
   mode='dead';deadT=0;shake=1.4;
-  const c=v.kind==='rocket'?new V(0,v.stage===1?3.5:2.5,0):new V(0,2,0);
+  const c=v.kind==='rocket'?new V(0,activeHeight()*.4,0):new V(0,2,0);
   boomAt.copy(c).applyQuaternion(v.q).add(v.pos);
   blast(boomAt,v.vel,1);
   const up=boomAt.clone().sub(nearest(boomAt).c).normalize();
@@ -2309,7 +2504,7 @@ function updateOrbits(dt){
   }
   // die Figur dreht mit ihrem Planeten mit
   if(mode==='walk'&&cur!==HOME){P.p.applyQuaternion(cur.dq);P.f.applyQuaternion(cur.dq);}
-  if(dropped)carryAt(nearest(dropped.o.position),dropped.o.position,dropped.vel,dropped.o.quaternion);
+  for(const b of droppedList)carryAt(nearest(b.o.position),b.o.position,b.vel,b.o.quaternion);
   for(const b of debris)carryAt(nearest(b.o.position),b.o.position,b.v,b.o.quaternion);
   // Plasma, Feuer und Rauch genauso mitnehmen wie das Fahrzeug, sonst bleiben sie zurück
   const fp=nearest(focus);
@@ -2328,6 +2523,7 @@ function updateOrbits(dt){
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000); last=now;
+  if(vabOpen){renderVab();return;}
   if(building) return;
   updateOrbits(dt);
   const pressedE=wantE;
@@ -2353,14 +2549,13 @@ function frame(now){
   ssto.g.position.copy(PL.pos);ssto.g.quaternion.copy(PL.q);
   const burnR=mode==='fly'&&veh===RK&&RK.alive&&RK.thrust, burnP=mode==='fly'&&veh===PL&&PL.alive&&PL.thrust;
   const liftP=mode==='fly'&&veh===PL&&PL.alive&&PL.vtol&&!PL.landed&&PL.lift>.03;
-  const rf=RK.stage===1?rocket.flame:rocket.flame2;
-  rocket.flame.visible=burnR&&RK.stage===1;rocket.flame2.visible=burnR&&RK.stage===2;
+  const rsec=rocketFlamesOn(burnR);
   ssto.flames.forEach(f=>f.visible=burnP);ssto.lifts.forEach(f=>f.visible=liftP);
   if(mode!=='fly'||AP.on||!veh.alive)thrLock=false;
   rocket.light.intensity+=((burnR?3.2:0)-rocket.light.intensity)*Math.min(1,dt*12);
   ssto.light.intensity+=((burnP||liftP?3:0)-ssto.light.intensity)*Math.min(1,dt*12);
-  if(burnR){
-    rf.scale.set(1,.85+Math.random()*.35,1);
+  if(burnR&&rsec){
+    for(const f of rsec.flames)f.scale.set(1,.85+Math.random()*.35,1);
     nose.set(0,1,0).applyQuaternion(RK.q);
   }
   if(liftP){
@@ -2411,7 +2606,7 @@ function frame(now){
   }else if(mode==='fly'&&veh===RK){
     nose.set(0,1,0).applyQuaternion(RK.q);vz.set(0,0,1).applyQuaternion(RK.q);
     const up=radial.copy(RK.pos).sub(fpl.c).normalize();
-    center.copy(RK.pos).addScaledVector(nose,RK.stage===1?4.5:2.5);
+    center.copy(RK.pos).addScaledVector(nose,Math.min(4.5,activeHeight()*.5));
     // am Boden: schräg von der Seite (Blick aufs Fenster)
     back.set(0,0,0).addScaledVector(vz,-.85).addScaledVector(nose,-.3).addScaledVector(up,.4).normalize();
     want.copy(center).addScaledVector(back,rocketDist);
@@ -2468,9 +2663,10 @@ function frame(now){
     const sinking=veh.vel.dot(dir);
     const danger=!veh.landed&&alt<40&&(veh===RK?sp>CRASH&&sinking<0:sinking<-8);
     if(alt>pl.R*.5&&!hintNow&&sinking>0){hint('Weit draußen im All … <b>N</b> Notruf zurück');hintTimer=3;}
-    const fu=veh===RK?(RK.stage===1?RK.fuel1/S1F():RK.fuel2/S2F()):PL.fuel/PF();
+    const rsecH=rocket.sections[RK.sect]||{fuel:0,fuelMax:1};
+    const fu=veh===RK?rsecH.fuel/Math.max(1,rsecH.fuelMax):PL.fuel/PF();
     flightEl.innerHTML=`<span>Tempo <b>${sp.toFixed(0)}</b></span><span>Höhe <b>${fmtDist(alt)}</b></span>`+
-      `<span class="fuel${fu<.2?' low':''}">${veh===RK?'Stufe '+RK.stage:'Tank'} <i><u style="width:${(fu*100).toFixed(1)}%"></u></i></span>`+
+      `<span class="fuel${fu<.2?' low':''}">${veh===RK?'Stufe '+(RK.sect+1)+'/'+rocket.sections.length:'Tank'} <i><u style="width:${(fu*100).toFixed(1)}%"></u></i></span>`+
       (veh===PL&&PL.vtol&&!AP.on?'<em class="vt">VTOL</em>':'')+(thrLock?'<em class="lk">🔒 Dauerschub</em>':'')+`<span class="pn">${pl.name}</span>`+
       (AP.on?`<em class="ap">🤖 Autopilot → ${AP.pl.name}${apWarp(veh)>1?' ⏩ '+apWarp(veh)+'×':''}</em>`:!veh.landed?`<span class="aim">🎯 ${aimPl?aimPl.name:'–'} <small>L landen</small></span>`:'')+
       (veh.landed?'<em class="ok">'+(veh===PL&&veh.gs>1?'rollt':'gelandet')+'</em>':danger?'<em class="warn">Zu schnell!</em>':'');
@@ -2532,8 +2728,133 @@ function waveFlags(now){
   }
 }
 
+// ---------- Montagehalle (VAB) ----------
+// Wie in KSP: links die Teile, in der Mitte die Rakete als 3D-Vorschau, rechts der Stapel.
+// Taste B öffnet und schließt die Halle, „Fertig“ setzt die Rakete auf den Startplatz.
+let vabOpen=false, vabYaw=.7, vabPitch=.18, vabDrag=false, vabPX=0, vabPY=0, vabH=9.1, paletteBuilt=false;
+const vabEl=document.getElementById('vab'), vabStackEl=document.getElementById('vabStack'),
+  vabPaletteEl=document.getElementById('vabPalette'), vabStatsEl=document.getElementById('vabStats'),
+  vabWarnEl=document.getElementById('vabWarn'), vabLaunchBtn=document.getElementById('vabLaunch'),
+  vabView=document.getElementById('vabView');
+const vabScene=new THREE.Scene();
+vabScene.environment=ENV;
+vabScene.add(new THREE.AmbientLight(0xa8b8ff,.55));
+const vabKeyL=new THREE.DirectionalLight(0xfff2dc,1.6);vabKeyL.position.set(4,8,6);vabScene.add(vabKeyL);
+const vabFillL=new THREE.DirectionalLight(0x88a8ff,.5);vabFillL.position.set(-7,3,-6);vabScene.add(vabFillL);
+const vabFloor=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.5,.4,36),M.concrete);
+vabFloor.position.y=-.2;vabFloor.receiveShadow=true;vabScene.add(vabFloor);
+const vabCam=new THREE.PerspectiveCamera(42,1,.1,300);
+let vabR=null;                                   // eigener Renderer für die Vorschau
+try{
+  vabR=new THREE.WebGLRenderer({canvas:vabView,antialias:true,alpha:true});
+  vabR.setPixelRatio(Math.min(devicePixelRatio,2));
+  vabR.outputEncoding=THREE.sRGBEncoding;
+  vabR.toneMapping=THREE.ACESFilmicToneMapping;
+  vabR.toneMappingExposure=1.18;
+}catch(err){vabR=null;}
+let vabModel=null;
+const vabTarget=new V();
+
+function buildPalette(){
+  if(paletteBuilt)return; paletteBuilt=true;
+  const cats=[];
+  for(const p of PART_LIST)if(cats.indexOf(p.cat)<0)cats.push(p.cat);
+  for(const c of cats){
+    const h=document.createElement('div');h.className='vabCat';h.textContent=c;vabPaletteEl.appendChild(h);
+    for(const p of PART_LIST.filter(q=>q.cat===c)){
+      const stat=p.thrust?('Schub '+p.thrust):p.fuel?('Treibstoff '+p.fuel+' s'):p.decouple?'beginnt eine Stufe':p.pod?(p.info||'Kapsel'):p.fins?'stabilisiert':'klappen aus';
+      const b=document.createElement('button');b.className='vabPart';b.type='button';
+      b.innerHTML=`<span class="ic">${p.icon}</span><span><b>${p.name}</b><small>${stat}</small></span>`;
+      b.addEventListener('click',()=>{design.push(p.id);vabRefresh();});
+      vabPaletteEl.appendChild(b);
+    }
+  }
+}
+// Was fehlt noch? Erst dann darf die Rakete auf die Rampe.
+function vabWarnings(st){
+  if(!st.sections.length)return 'Noch keine Teile: links ein Triebwerk anklicken.';
+  const w=[];
+  if(!design.some(id=>PARTS[id]&&PARTS[id].pod))w.push('Oben fehlt eine Kapsel für dich.');
+  const first=st.sections[0];
+  if(!first.thrust)w.push('Der unterste Abschnitt braucht ein Triebwerk.');
+  if(!first.fuelBase)w.push('Der unterste Abschnitt braucht einen Tank.');
+  return w.join(' ');
+}
+function vabRefresh(){
+  const st=buildStack(design);
+  if(vabModel){vabScene.remove(vabModel);disposeGroup(vabModel);}
+  vabModel=st.g;vabScene.add(vabModel);vabH=st.height;
+  for(const s of st.sections)if(s.legs)s.legs.visible=true;   // in der Vorschau sind die Beine schon ausgeklappt
+  vabStackEl.innerHTML='';
+  if(!design.length)vabStackEl.innerHTML='<div class="vabEmpty">Noch keine Teile. Klick links ein Triebwerk an.</div>';
+  for(let i=design.length-1;i>=0;i--){
+    const p=PARTS[design[i]];
+    const row=document.createElement('div');row.className='vabRow'+(p.decouple?' cut':'');
+    row.innerHTML=`<span class="ic">${p.icon}</span><b>${p.name}</b><button class="x" type="button" title="entfernen">✕</button>`;
+    row.querySelector('.x').addEventListener('click',()=>{design.splice(i,1);vabRefresh();});
+    vabStackEl.appendChild(row);
+  }
+  const n=st.sections.length;
+  vabStatsEl.innerHTML=`Höhe <b>${st.height.toFixed(1)}</b> · Schub <b>${st.thrust}</b> · Treibstoff <b>${Math.round(st.fuel)} s</b> · <b>${n}</b> Stufe${n===1?'':'n'}`;
+  const warn=vabWarnings(st);
+  vabWarnEl.textContent=warn;
+  vabLaunchBtn.disabled=!!warn;
+}
+function vabResize(){
+  if(!vabR)return;
+  const w=Math.max(80,vabView.clientWidth),h=Math.max(80,vabView.clientHeight);
+  vabR.setSize(w,h,false);vabCam.aspect=w/h;vabCam.updateProjectionMatrix();
+}
+function renderVab(){
+  if(!vabR)return;
+  const h=Math.max(4,vabH),d=h*.9+7,cp=Math.cos(vabPitch);
+  vabTarget.set(0,h*.5,0);
+  vabCam.position.set(Math.sin(vabYaw)*cp*d,h*.5+Math.sin(vabPitch)*d+1.5,Math.cos(vabYaw)*cp*d);
+  vabCam.lookAt(vabTarget);vabCam.updateMatrixWorld();
+  vabR.render(vabScene,vabCam);
+}
+function openVab(){
+  if(vabOpen)return;
+  if(mode==='fly'){hint('Erst landen, dann bauen!');hintTimer=2;return;}
+  if(mode!=='walk')return;
+  if(cur!==HOME){hint('Die Montagehalle steht auf <b>Mein Planet</b>.');hintTimer=2.5;return;}
+  vabOpen=true;vabEl.classList.remove('hide');hint('');
+  buildPalette();vabRefresh();vabResize();
+}
+function closeVab(){
+  if(!vabOpen)return;
+  vabOpen=false;vabEl.classList.add('hide');
+}
+function applyDesign(){
+  if(building){vabWarnEl.textContent='Die Welt wird noch gebaut … gleich noch einmal klicken.';return;}
+  const st=buildStack(design),warn=vabWarnings(st);
+  if(warn){vabWarnEl.textContent=warn;vabLaunchBtn.disabled=true;return;}
+  closeVab();
+  resetRocket();
+  hint('🚀 <b>Rakete fertig!</b> Sie steht am Startplatz – <b>E</b> einsteigen.');hintTimer=5;
+  updateInfo();
+}
+// Vorschau mit Maus oder Finger drehen
+vabView.addEventListener('pointerdown',e=>{vabDrag=true;vabPX=e.clientX;vabPY=e.clientY;if(vabView.setPointerCapture)vabView.setPointerCapture(e.pointerId);});
+vabView.addEventListener('pointermove',e=>{
+  if(!vabDrag)return;
+  vabYaw-=(e.clientX-vabPX)*.01;
+  vabPitch=clamp(vabPitch+(e.clientY-vabPY)*.008,-.9,1.2);
+  vabPX=e.clientX;vabPY=e.clientY;
+});
+vabView.addEventListener('pointerup',()=>{vabDrag=false;});
+vabView.addEventListener('pointercancel',()=>{vabDrag=false;});
+document.getElementById('vabUndo').addEventListener('click',()=>{if(design.length){design.pop();vabRefresh();}});
+document.getElementById('vabClear').addEventListener('click',()=>{design=[];vabRefresh();});
+document.getElementById('vabDefault').addEventListener('click',()=>{design=DEFAULT_DESIGN.slice();vabRefresh();});
+document.getElementById('vabClose').addEventListener('click',closeVab);
+vabLaunchBtn.addEventListener('click',applyDesign);
+
 // Nur für automatische Tests: ?debug an der Adresse
-if(location.search.includes('debug')) window.__dbg={TR3,clearings,get veh(){return veh},TR,trBody,levelsGroup,LEVELS,sun,renderer,scene,P,RK,PL,rocket,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
+if(location.search.includes('debug')) window.__dbg={TR3,clearings,get veh(){return veh},TR,trBody,levelsGroup,LEVELS,sun,renderer,scene,P,RK,PL,rocket,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return droppedList},stage,toggleVtol,get cur(){return cur.name},
+  activeHeight,mountRocket,applyDesign,openVab,closeVab,PART_LIST,
+  get design(){return design.slice();},set design(v){design=Array.isArray(v)?v.slice():[];if(vabOpen)vabRefresh();},
+  get vabOpen(){return vabOpen;},
   goToTower(){placeHero(HOME,padLocal(TOWER_X+1.6,0,-1.6),padLocal(TOWER_X,0,0));},
   goToPlane(){placeHero(HOME,PL.pos.clone().addScaledVector(tmp.set(-1,0,0).applyQuaternion(PL.q),8.5),PL.pos);},
   hoverOver(i,alt){const pl=PLANETS[i],d=sunDir(pl.c,tmp);veh.pos.copy(pl.c).addScaledVector(d,pl.R+solidH(pl,d)+alt);veh.vel.set(0,0,0);

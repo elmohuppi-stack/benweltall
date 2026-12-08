@@ -44,6 +44,18 @@ Nächste sinnvolle Schritte in dieser Richtung: weiche Schatten mit größerem R
 
 **Nachtrag (Schattenflimmern):** Der Schattenbereich folgte der Figur ohne Raster-Einrastung, deshalb wanderte die Schattenkarte bei jeder Bewegung um Bruchteile eines Texels (Kanten kriechen), und die großen Bias-Werte lösten den Schatten bei flacher Sonne vom Fahrzeug ab. Jetzt rastet `placeSun()` Ziel und Licht auf das Texel-Raster ein (104 m / 2048 = 5,1 cm), Bias 0,0002/0,025, Nah-/Fernbereich 90…340, Bereich 104 × 104 m.
 
+## Phase 2d – Montagehalle (VAB) auf Basis der realistischen Teile ✅
+
+Umgesetzt am 8. Dezember 2026. Die Halle war schon einmal da (Phase 2b), wurde zurückgenommen und jetzt neu gebaut – diesmal mit den realistischen Formen aus Phase 2c:
+
+- **Taste B** öffnet und schließt die Halle (zu Fuß auf Mein Planet); „Fertig“ setzt den Stapel auf die Rampe.
+- **Elf Teile** als Baukasten: 2 Triebwerke (Glocke, Pumpe, Leitungen), 3 Tanks (gerundete Blechrümpfe mit Nähten und Kabelkanal), Trenner (mit Zwischenstufe, die das nächste Triebwerk verdeckt), Flossen (Standfüße), Landebeine, 2 Kapseln (Fenster, Tür, Leiter, Steuerdüsen) und eine Spitze.
+- **Flugmodell daran angepasst:** `RK.sect` statt fester Stufen, `stage()` trennt beliebig oft, abgetrennte Stufen fallen als Liste, Kollisionshöhe, Kamera, HUD und der Fußabdruck für die Kollision zu Fuß kommen aus dem Bauplan.
+- **Kran folgt der Kapsel:** Brücke und Aufzug fahren auf die Türhöhe des Bauplans (`rocket.doorY`), der Turm bleibt 9,6 hoch.
+- **Prüfung vor dem Start:** ohne Triebwerk, Tank und Kapsel im untersten Abschnitt bleibt „Fertig“ gesperrt.
+
+Offen für später: Teile per Drag & Drop umsortieren, Seitenbooster, Baupläne speichern (`localStorage` müsste in `datenschutz.html` eingetragen werden), Teile mit Gewicht und Delta-v.
+
 ## Phase 3 – Umbau der Technik
 
 Spätestens vor dem zweiten Planeten. Der Aufbau orientiert sich an Oliversum.
