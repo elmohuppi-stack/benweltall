@@ -597,7 +597,7 @@ function makeGroundMat(pl){
   m.onBeforeCompile=sh=>{
     sh.uniforms.uSinkC=pl.sinkU.c;sh.uniforms.uSinkR=pl.sinkU.r;sh.uniforms.uSinkD=pl.sinkU.d;
     sh.vertexShader='uniform vec3 uSinkC;\nuniform float uSinkR;\nuniform float uSinkD;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nif(uSinkR>0.0){float dd=distance(position,uSinkC);transformed-=normalize(position)*uSinkD*(1.0-smoothstep(uSinkR*0.8,uSinkR*0.985,dd));}');
+      '#include <begin_vertex>\nif(uSinkR>0.0){float dd=distance(normalize(position)*length(uSinkC),uSinkC);transformed-=normalize(position)*uSinkD*(1.0-smoothstep(uSinkR*0.8,uSinkR*0.985,dd));}');
     sunLight(sh);
   };
   return m;
@@ -640,7 +640,7 @@ function waterMat(w,pl){
   m.onBeforeCompile=sh=>{
     sh.uniforms.uSinkC=pl.sinkU.c;sh.uniforms.uSinkR=pl.sinkU.r;sh.uniforms.uSinkD=pl.sinkU.d;
     sh.vertexShader='uniform vec3 uSinkC;\nuniform float uSinkR;\nuniform float uSinkD;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nif(uSinkR>0.0){float dd=distance(position,uSinkC);transformed-=normalize(position)*uSinkD*(1.0-smoothstep(uSinkR*0.8,uSinkR*0.985,dd));}');
+      '#include <begin_vertex>\nif(uSinkR>0.0){float dd=distance(normalize(position)*length(uSinkC),uSinkC);transformed-=normalize(position)*uSinkD*(1.0-smoothstep(uSinkR*0.8,uSinkR*0.985,dd));}');
     sunLight(sh);
   };
   return m;
@@ -937,7 +937,7 @@ for(const L of LEVELS){
   m.onBeforeCompile=sh=>{
     sh.uniforms.uSinkC=L.sinkU.c;sh.uniforms.uSinkR=L.sinkU.r;sh.uniforms.uSinkD=L.sinkU.d;
     sh.vertexShader='uniform vec3 uSinkC;\nuniform float uSinkR;\nuniform float uSinkD;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nif(uSinkR>0.0){float dd=distance(position,uSinkC);transformed-=normalize(position)*uSinkD*(1.0-smoothstep(uSinkR*0.8,uSinkR*0.985,dd));}');
+      '#include <begin_vertex>\nif(uSinkR>0.0){float dd=distance(normalize(position)*length(uSinkC),uSinkC);transformed-=normalize(position)*uSinkD*(1.0-smoothstep(uSinkR*0.8,uSinkR*0.985,dd));}');
   };
   L.mesh=new THREE.Mesh(L.geo,m);L.mesh.frustumCulled=false;L.mesh.visible=false;levelsGroup.add(L.mesh);
   L.c=new V();L.pl=null;L.on=false;
@@ -2203,7 +2203,7 @@ function waveFlags(now){
 }
 
 // Nur für automatische Tests: ?debug an der Adresse
-if(location.search.includes('debug')) window.__dbg={TR,trBody,P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
+if(location.search.includes('debug')) window.__dbg={TR,trBody,levelsGroup,LEVELS,sun,renderer,scene,P,RK,PL,heroPos,cam,PLANETS,IT,patch,get mode(){return mode},flags,get orbT(){return orbT},set orbT(v){orbT=v;},sunPos,AP,get aim(){return aimPl&&aimPl.name},toggleAP,get dropped(){return dropped},stage,toggleVtol,get cur(){return cur.name},
   goToTower(){placeHero(HOME,padLocal(TOWER_X+1.6,0,-1.6),padLocal(TOWER_X,0,0));},
   goToPlane(){placeHero(HOME,PL.pos.clone().addScaledVector(tmp.set(-1,0,0).applyQuaternion(PL.q),8.5),PL.pos);},
   hoverOver(i,alt){const pl=PLANETS[i],d=sunDir(pl.c,tmp);veh.pos.copy(pl.c).addScaledVector(d,pl.R+solidH(pl,d)+alt);veh.vel.set(0,0,0);
