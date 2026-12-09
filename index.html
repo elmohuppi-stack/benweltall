@@ -25,11 +25,8 @@ canvas{display:block}
 #zone{top:14px;right:14px;font-weight:700;font-size:17px;display:flex;align-items:center;gap:8px}
 #zone i{width:14px;height:14px;border-radius:50%;background:#ffd84a;box-shadow:0 0 12px #ffd84a;display:inline-block}
 #zone.night i{background:#8fb4ff;box-shadow:0 0 12px #8fb4ff}
-#keys{bottom:14px;left:14px;display:grid;grid-template-columns:repeat(3,42px);gap:6px;align-items:center}
-#keys.navon{bottom:184px}
-#navball{position:fixed;left:14px;bottom:16px;width:158px;height:158px;border-radius:50%;z-index:4;pointer-events:none;
-  border:2px solid rgba(255,255,255,.32);background:#0a0f1e;
-  box-shadow:0 6px 24px rgba(0,0,0,.55),inset 0 0 22px rgba(0,0,0,.55)}
+#keys{bottom:186px;left:14px;display:grid;grid-template-columns:repeat(3,42px);gap:6px;align-items:center}
+#navball{position:fixed;left:12px;bottom:12px;width:176px;height:176px;z-index:4;pointer-events:none}
 .k{height:42px;border-radius:10px;background:#f3f5fa;color:#16203a;display:grid;place-items:center;font-weight:700;font-size:18px;box-shadow:0 4px 0 #9aa6c2;transition:transform .08s,background .08s}
 .k.on{transform:translateY(3px);box-shadow:0 1px 0 #9aa6c2;background:#ffd84a}
 .k span{display:block;font-size:10px;font-weight:500;line-height:1;margin-top:-8px}
@@ -1865,41 +1862,87 @@ const NB=64;
 const navBuf=document.createElement('canvas');navBuf.width=navBuf.height=NB;
 const navBufCtx=navBuf.getContext('2d');
 const navImg=navBufCtx.createImageData(NB,NB);
-const navF=new V(),navR=new V(),navC=new V(),navUp=new V(),navD=new V(),navP=new V(),navT=new V();
+const navF=new V(),navR=new V(),navC=new V(),navUp=new V(),navD=new V(),navP=new V(),navT=new V(),navN=new V(),navE=new V();
+let navBallPos=null,navBallVel=null;
+// Bezug der Kugel: vorn (Nase/Blick), rechts, hoch (radial) – im Flug das Fahrzeug, sonst die Figur
+function navBasis(){
+  let pos=null,vel=null;
+  if(mode==='fly'&&veh){
+    navF.set(0,veh.kind==='plane'?0:1,veh.kind==='plane'?1:0).applyQuaternion(veh.q);
+    navR.set(1,0,0).applyQuaternion(veh.q);
+    pos=veh.pos;vel=veh.vel;
+  }else{
+    navF.copy(P.f);
+    navR.crossVectors(navF,P.p).normalize();     // rechts = vorn × hoch (Blickrichtung des Spielers)
+    pos=mode==='dead'?boomAt:heroPos;
+  }
+  if(!pos)return false;
+  navC.crossVectors(navR,navF).normalize();navR.crossVectors(navC,navF).normalize();   // Kugel-Achsen wie bei einer Kamera
+  navUp.copy(pos).sub(nearest(pos).c).normalize();
+  navBallPos=pos;navBallVel=vel;
+  return true;
+}
 function drawNavball(){
-  const v=veh;if(!v)return;
-  const pl=nearest(v.pos);
-  navF.set(0,v.kind==='plane'?0:1,v.kind==='plane'?1:0).applyQuaternion(v.q);   // Nase bzw. Bug
-  navR.set(1,0,0).applyQuaternion(v.q);
-  navC.crossVectors(navF,navR).normalize();navR.crossVectors(navC,navF).normalize();
-  navUp.copy(v.pos).sub(pl.c).normalize();                                        // Himmel = weg vom Planeten
-  const px=navImg.data,half=(NB-1)/2;
+  if(!navBasis())return;
+  // Norden = Drehachse des Planeten (ON) in der örtlichen Ebene, Osten im rechten Winkel dazu
+  navN.copy(ON).addScaledVector(navUp,-ON.dot(navUp));
+  if(navN.lengthSq()<1e-8)navN.set(1,0,0).addScaledVector(navUp,-navUp.x);
+  navN.normalize();navE.crossVectors(navN,navUp).normalize();
+  // Kugel: Himmel und Boden, weißer Horizont, Leiter alle 10°
+  const px=navImg.data,half=(NB-1)/2,AS=180/Math.PI;
   for(let j=0;j<NB;j++){
-    const Y=-(j-half)/half;
+    const sy=(half-j)/half;
     for(let i=0;i<NB;i++){
-      const X=(i-half)/half,r2=X*X+Y*Y,k=(j*NB+i)*4;
+      const sx=(i-half)/half,r2=sx*sx+sy*sy,k=(j*NB+i)*4;
       if(r2>1){px[k+3]=0;continue;}
       const z=Math.sqrt(1-r2);
-      navD.set(navR.x*X-navC.x*Y+navF.x*z,navR.y*X-navC.y*Y+navF.y*z,navR.z*X-navC.z*Y+navF.z*z);
-      const sh=.7+.3*z;
-      if(navD.dot(navUp)>0){px[k]=60*sh|0;px[k+1]=118*sh|0;px[k+2]=212*sh|0;}
-      else{px[k]=142*sh|0;px[k+1]=96*sh|0;px[k+2]=58*sh|0;}
-      px[k+3]=255;
+      navD.set(navR.x*sx+navC.x*sy+navF.x*z,navR.y*sx+navC.y*sy+navF.y*z,navR.z*sx+navC.z*sy+navF.z*z);
+      const up=navD.dot(navUp),pitch=Math.asin(Math.max(-1,Math.min(1,up)))*AS,sh=.72+.28*z;
+      let cr,cg,cb;
+      if(up>0){cr=58*sh;cg=116*sh;cb=210*sh;}else{cr=142*sh;cg=96*sh;cb=58*sh;}
+      const m=Math.abs(pitch%10);
+      if(Math.abs(pitch)<.7){cr=246;cg=246;cb=246;}
+      else if(m<.6||m>9.4){cr=Math.min(255,cr+45);cg=Math.min(255,cg+45);cb=Math.min(255,cb+45);}
+      px[k]=cr|0;px[k+1]=cg|0;px[k+2]=cb|0;px[k+3]=255;
     }
   }
   navBufCtx.putImageData(navImg,0,0);
-  const W=navballEl.width,H=navballEl.height,R=W/2-3;
+  const W=navballEl.width,H=navballEl.height,CX=W/2,CY=H/2,R=W/2-12;
   navCtx.clearRect(0,0,W,H);
-  navCtx.drawImage(navBuf,0,0,W,H);
-  const at=d=>{navP.copy(d);if(navP.dot(navF)<=.03)return null;return {x:W/2+navP.dot(navR)*R,y:H/2-navP.dot(navC)*R};};
+  // Rahmen: dunkler Metallring mit heller Kante
+  navCtx.beginPath();navCtx.arc(CX,CY,R+9,0,Math.PI*2);navCtx.fillStyle='#1b2230';navCtx.fill();
+  navCtx.lineWidth=2;navCtx.strokeStyle='rgba(255,255,255,.4)';navCtx.stroke();
+  navCtx.beginPath();navCtx.arc(CX,CY,R+2,0,Math.PI*2);navCtx.fillStyle='#05070d';navCtx.fill();
+  navCtx.save();
+  navCtx.beginPath();navCtx.arc(CX,CY,R,0,Math.PI*2);navCtx.clip();
+  navCtx.drawImage(navBuf,CX-R,CY-R,R*2,R*2);
+  // Kurszahlen am Horizont
+  navCtx.font='bold 10px system-ui,sans-serif';navCtx.textAlign='center';navCtx.textBaseline='middle';
+  for(let h=0;h<360;h+=30){
+    const a=h*Math.PI/180;
+    navD.copy(navN).multiplyScalar(Math.cos(a)).addScaledVector(navE,Math.sin(a));
+    if(navD.dot(navF)<=.08)continue;
+    const x=CX+navD.dot(navR)*R,y=CY-navD.dot(navC)*R;
+    if(Math.hypot(x-CX,y-CY)>R*.96)continue;
+    navCtx.fillStyle=h%90===0?'rgba(255,255,255,.95)':'rgba(255,255,255,.66)';
+    navCtx.fillText(h===0?'N':h===90?'E':h===180?'S':h===270?'W':String(h),x,y);
+  }
+  navCtx.restore();
+  // Marken nur auf der sichtbaren Vorderseite
+  const at=d=>{
+    navP.copy(d);
+    if(navP.dot(navF)<=.03)return null;
+    const x=CX+navP.dot(navR)*R,y=CY-navP.dot(navC)*R;
+    return Math.hypot(x-CX,y-CY)>R?null:{x,y};
+  };
   const ring=(p,style,fn)=>{
     if(!p)return;
     navCtx.strokeStyle=style;navCtx.fillStyle=style;navCtx.lineWidth=2;
     navCtx.beginPath();navCtx.arc(p.x,p.y,7,0,Math.PI*2);navCtx.stroke();
     if(fn)fn(p);
   };
-  if(v.vel.length()>2){
-    navT.copy(v.vel).normalize();
+  if(navBallVel&&navBallVel.length()>2){
+    navT.copy(navBallVel).normalize();
     ring(at(navT),'#7dffa0',p=>{navCtx.beginPath();navCtx.arc(p.x,p.y,2.6,0,Math.PI*2);navCtx.fill();});
     navT.negate();
     ring(at(navT),'#7dffa0',p=>{navCtx.beginPath();
@@ -1908,21 +1951,35 @@ function drawNavball(){
   }
   ring(at(navUp),'#8fd0ff',p=>{navCtx.beginPath();navCtx.arc(p.x,p.y,2.6,0,Math.PI*2);navCtx.fill();});
   const tgt=AP.on?AP.L:(aimPl?aimPl.c:null);
-  if(tgt){
-    navT.subVectors(tgt,v.pos).normalize();
+  if(tgt&&navBallPos){
+    navT.subVectors(tgt,navBallPos).normalize();
     const p=at(navT);
     if(p){navCtx.strokeStyle='#c9a8ff';navCtx.lineWidth=2;navCtx.beginPath();
       navCtx.moveTo(p.x,p.y-6);navCtx.lineTo(p.x+6,p.y);navCtx.lineTo(p.x,p.y+6);navCtx.lineTo(p.x-6,p.y);
       navCtx.closePath();navCtx.stroke();}
   }
+  // Kurs und Steigung als Zahl
+  const hdg=(Math.atan2(navF.dot(navE),navF.dot(navN))*AS+360)%360;
+  const pit=Math.asin(Math.max(-1,Math.min(1,navF.dot(navUp))))*AS;
+  navCtx.textAlign='center';navCtx.textBaseline='middle';navCtx.font='bold 11px system-ui,sans-serif';
+  navCtx.fillStyle='rgba(6,10,18,.72)';
+  navCtx.fillRect(CX-32,CY+R-19,64,13);navCtx.fillRect(CX-26,CY-R+6,52,13);
+  navCtx.fillStyle='#ffd84a';
+  navCtx.fillText('HDG '+String(Math.round(hdg)%360).padStart(3,'0')+'°',CX,CY+R-12);
+  navCtx.fillStyle='rgba(255,255,255,.9)';
+  navCtx.fillText((pit>=0?'+':'')+pit.toFixed(0)+'°',CX,CY-R+12);
+  // festes Kreuz = Nase, oben der Zeiger für „oben“
   navCtx.strokeStyle='#ffd84a';navCtx.lineWidth=2;
-  navCtx.beginPath();navCtx.arc(W/2,H/2,10,0,Math.PI*2);navCtx.stroke();
+  navCtx.beginPath();navCtx.arc(CX,CY,10,0,Math.PI*2);navCtx.stroke();
   navCtx.beginPath();
-  navCtx.moveTo(W/2-15,H/2);navCtx.lineTo(W/2-11,H/2);
-  navCtx.moveTo(W/2+11,H/2);navCtx.lineTo(W/2+15,H/2);
-  navCtx.moveTo(W/2,H/2-15);navCtx.lineTo(W/2,H/2-11);
-  navCtx.moveTo(W/2,H/2+11);navCtx.lineTo(W/2,H/2+15);
+  navCtx.moveTo(CX-15,CY);navCtx.lineTo(CX-11,CY);
+  navCtx.moveTo(CX+11,CY);navCtx.lineTo(CX+15,CY);
+  navCtx.moveTo(CX,CY-15);navCtx.lineTo(CX,CY-11);
+  navCtx.moveTo(CX,CY+11);navCtx.lineTo(CX,CY+15);
   navCtx.stroke();
+  navCtx.fillStyle='#ffd84a';
+  navCtx.beginPath();navCtx.moveTo(CX,CY-R-1);navCtx.lineTo(CX-6,CY-R-10);navCtx.lineTo(CX+6,CY-R-10);
+  navCtx.closePath();navCtx.fill();
 }
 
 // ---------- Figur bewegen und animieren ----------
@@ -2897,11 +2954,9 @@ function frame(now){
       (AP.on?`<em class="ap">🤖 Autopilot → ${AP.pl.name}${apWarp(veh)>1?' ⏩ '+apWarp(veh)+'×':''}</em>`:!veh.landed?`<span class="aim">🎯 ${aimPl?aimPl.name:'–'} <small>L landen</small></span>`:'')+
       (veh.landed?'<em class="ok">'+(veh===PL&&veh.gs>1?'rollt':'gelandet')+'</em>':danger?'<em class="warn">Zu schnell!</em>':'');
   }
-  // Navball unten links: nur im Flug zeigen, das Tastenfeld rutscht dann nach oben
-  const showNav=mode==='fly'&&!!veh&&veh.alive;
-  navballEl.classList.toggle('hide',!showNav);
-  document.getElementById('keys').classList.toggle('navon',showNav);
-  if(showNav)drawNavball();
+  // Navball unten links: immer sichtbar (im Flug das Fahrzeug, sonst die Figur)
+  navballEl.classList.remove('hide');
+  drawNavball();
   updateSky();
   updateLabels();
 
