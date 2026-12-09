@@ -59,10 +59,6 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | Landebeine | 0,25 | klappen nach der Trennung aus |
 | Kapsel / Große Kapsel | 2,2 / 2,9 | Fenster und Tür zum Einsteigen |
 | Spitze | 1,4 | leichter Abschluss |
-| Booster klein / groß | 2,2 / 3,4 | seitlich, Schub 12 / 26, 30 / 70 s |
-| Streben | – | verbinden Kern und Booster |
-
-**Seitlich (Booster und Streben):** Mit **Seiten 1× / 2× / 4×** stellst du ein, wie oft ein seitliches Teil rundherum gesetzt wird. Zuerst die Zeile im Stapel anklicken (sie wird gelb umrandet), dann unter „Seitlich“ einen **Booster** anklicken – er sitzt seitlich an genau dieser Zeile. **Streben** spannen gekreuzte Bänder vom Kern zum Booster. Booster zählen mit Schub und Tank zur Stufe, an der sie hängen, zünden mit ihr und fallen mit ihr ab; der Fußabdruck für die Kollision zu Fuß wächst mit. So werden Raketen beliebig breit.
 
 Die Standardrakete ist 9,1 hoch, hat zwei Stufen, Schub 38 und 110 Sekunden Treibstoff: unten Plasma-Triebwerk mit großem Tank (26, 70 s), nach dem Trenner Funke-Triebwerk mit mittlerem Tank (12, 40 s) und die Kapsel oben. Treibstoffsekunden gelten bei Vollgas und wachsen mit der Planetengröße (× Größenfaktor, bei 15000× etwa 231-fach); jeder Tank zählt für die Stufe, in der er steckt. Die Fluganzeige zeigt Stufe und Tankbalken. Vor dem Start prüft die Halle: ohne Triebwerk, Tank oder Kapsel im untersten Abschnitt geht es nicht auf die Rampe.
 
