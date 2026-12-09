@@ -54,6 +54,9 @@ Umgesetzt am 8. Dezember 2026. Die Halle war schon einmal da (Phase 2b), wurde z
 - **Kran folgt der Kapsel:** Brücke und Aufzug fahren auf die Türhöhe des Bauplans (`rocket.doorY`), der Turm bleibt 9,6 hoch.
 - **Prüfung vor dem Start:** ohne Triebwerk, Tank und Kapsel im untersten Abschnitt bleibt „Fertig“ gesperrt.
 - **Breite je Teil:** ⌀ 1,0 / 1,4 / 1,8 – beim Einbau über die Leiste oben in der Palette gewählt, im Stapel pro Zeile umschaltbar. Schub und Tankinhalt wachsen mit der Breite² (breitere Düse = mehr Schub, breiterer Tank = mehr Treibstoff), Triebwerke werden auch etwas höher; Trenner, Flossen und Landebeine skalieren mit, damit der Stapel zusammenpasst. Kapseln und Spitze bleiben schmal, sonst reicht die Kranbrücke nicht bis zur Tür; der Fußabdruck für die Kollision zu Fuß kommt aus der breitesten Stelle.
+- **Länge je Tank:** ↑ 1,0 / 1,5 / 2,0 – die Länge steckt in der Geometrie (`ctx.hEff`, runde Enden bleiben rund), der Treibstoff wächst mit Breite² × Länge. Im Stapel schaltet ein zweiter Knopf je Tank-Zeile die Länge weiter.
+- **Streben wie in KSP:** Werkzeug „Strebe setzen“ in der Palette, dann zwei Klicks in die 3D-Vorschau (Raycast gegen das Vorschau-Modell, Punkte in Raketenkoordinaten in `designStruts`). Der Balken hängt an der Stufe, in der sein unteres Ende sitzt, und fällt mit ihr ab (im Test: nach dem Abtrennen von Stufe 1 waren die Streben weg). Reine Optik – das Modell ist starr, es gibt kein Wackeln, das sie verhindern müssten.
+- **Seitenbooster:** waren zwischenzeitlich drin (Commit `c7a0ceb`) und wurden auf Wunsch zurückgenommen (`c770b6f`); die Idee bleibt in der Historie und lässt sich mit `git revert c770b6f` zurückholen.
 
 Offen für später: Teile per Drag & Drop umsortieren, Seitenbooster, Baupläne speichern (`localStorage` müsste in `datenschutz.html` eingetragen werden), Teile mit Gewicht und Delta-v.
 

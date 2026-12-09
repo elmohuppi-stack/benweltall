@@ -53,7 +53,7 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 |---|---|---|
 | Triebwerk „Plasma“ | 1,0 | Schub 26, große Glocke |
 | Triebwerk „Funke“ | 0,55 | Schub 12, kleine Glocke |
-| Tank groß / mittel / klein | 3,0 / 1,5 / 0,9 | 70 / 40 / 20 Sekunden Vollgas |
+| Tank groß / mittel / klein | 3,0 / 1,5 / 0,9 | 70 / 40 / 20 Sekunden Vollgas · Länge 1,0 / 1,5 / 2,0 |
 | Trenner | 0,35 | beginnt eine Stufe, mit Zwischenstufe |
 | Flossen | 0,25 | stabilisieren, sind zugleich Standfüße |
 | Landebeine | 0,25 | klappen nach der Trennung aus |
@@ -62,7 +62,11 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 
 Die Standardrakete ist 9,1 hoch, hat zwei Stufen, Schub 38 und 110 Sekunden Treibstoff: unten Plasma-Triebwerk mit großem Tank (26, 70 s), nach dem Trenner Funke-Triebwerk mit mittlerem Tank (12, 40 s) und die Kapsel oben. Treibstoffsekunden gelten bei Vollgas und wachsen mit der Planetengröße (× Größenfaktor, bei 15000× etwa 231-fach); jeder Tank zählt für die Stufe, in der er steckt. Die Fluganzeige zeigt Stufe und Tankbalken. Vor dem Start prüft die Halle: ohne Triebwerk, Tank oder Kapsel im untersten Abschnitt geht es nicht auf die Rampe.
 
-**Breite (Durchmesser):** Oben in der Palette stehen **⌀ 1,0 / 1,4 / 1,8** – die gewählte Breite gilt für die Teile, die du als Nächstes anklickst. Im Stapel rechts zeigt jede Zeile ihre Breite als Knopf; ein Klick darauf schaltet sie weiter (1,0 → 1,4 → 1,8 → 1,0), so lässt sich auch ein schon gesetztes Teil verbreitern. **Tanks** halten mit der Breite mehr Treibstoff, **Triebwerke** werden größer, breiter und stärker (beides wächst mit der Breite im Quadrat: 1,4× Breite ≈ 2× Schub/Treibstoff, 1,8× ≈ 3,2×). Trenner, Flossen und Landebeine wachsen mit, damit der Stapel zusammenpasst; Kapseln und Spitze bleiben schmal.
+**Breite (Durchmesser):** Oben in der Palette stehen **⌀ 1,0 / 1,4 / 1,8** – die gewählte Breite gilt für die Teile, die du als Nächstes anklickst. Im Stapel rechts zeigt jede Zeile ihre Breite als Knopf; ein Klick darauf schaltet sie weiter (1,0 → 1,4 → 1,8 → 1,0), so lässt sich auch ein schon gesetztes Teil verbreitern. **Tanks** halten mit der Breite mehr Treibstoff, **Triebwerke** werden größer, breiter und stärker (beides wächst mit der Breite im Quadrat: 1,4× Breite ≈ 2× Schub/Treibstoff, 1,8× ≈ 3,2×). Trenner, Flossen und Landebeine wachsen mit, damit der Stapel zusammenpasst; Kapseln und Spitze bleiben schmal. Der Fußabdruck für die Kollision zu Fuß kommt aus der breitesten Stelle.
+
+**Länge (höher bauen):** Die Leiste **↑ 1,0 / 1,5 / 2,0** macht Tanks länger – gleiche Form (runde Enden bleiben), mehr Höhe und mehr Treibstoff (Treibstoff ~ Breite² × Länge). Im Stapel hat jede Tank-Zeile dafür einen zweiten Knopf **↑ 1,5**, der beim Anklicken weiterschaltet. Auch nachträglich, also am schon gebauten Stapel.
+
+**Streben (wie in KSP):** Links unten „🔗 Strebe setzen“ anklicken, dann **zwei Punkte an der Rakete** in der Vorschau anklicken – zwischen ihnen entsteht ein Strebenbalken (der erste Punkt wird gelb markiert). Weitere Paare sind möglich, „Letztes weg“ nimmt im Streben-Modus die letzte Strebe zurück. Jede Strebe hängt an der Stufe, in der ihr unteres Ende sitzt, und fällt mit ihr ab. Streben sind Optik: Das Modell ist starr, es gibt kein Wackeln, das sie verhindern müssten.
 
 **Karte (Taste M, wie in KSP):** Die Kamera fliegt weit hinaus. Die orange Linie zeigt, wohin das Fahrzeug ohne Schub fliegt. **Ap** ist der höchste und **Pe** der tiefste Punkt der Umlaufbahn, 💥 zeigt eine Einschlagstelle. Mit einem Ziel (🎯 oder Autopilot) zeigt die Karte die nächste Annäherung und wo der Zielplanet dann steht. **Tab** wechselt die Mitte: Fahrzeug, die Planeten, die Sonne. Ziehen dreht, das Mausrad zoomt, Doppelklick stellt zurück. Steuern geht in der Karte weiter.
 
