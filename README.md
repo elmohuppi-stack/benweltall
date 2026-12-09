@@ -39,7 +39,7 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | M | Karte mit Flugbahn |
 | W / S | Nase runter / hoch |
 | A / D oder Q / E | nach links / rechts drehen |
-| Leertaste | Stufe 1 abtrennen |
+| Leertaste | Seitenbooster (radialer Trenner) zuerst abwerfen, dann die Stufe |
 | L | Landeautomatik an/aus |
 | C | Kamera wechseln: Auto / Folgen / Ziel / Seite |
 | E | aussteigen (nur gelandet) |
@@ -56,6 +56,7 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | Tank groß / mittel / klein | 3,0 / 1,5 / 0,9 | 70 / 40 / 20 Sekunden Vollgas · Länge 1,0 / 1,5 / 2,0 |
 | Seitentank klein / groß | 0,9 / 2,4 | seitlich, 20 / 60 s |
 | Seitentriebwerk | 0,5 | seitlich, Schub 12 |
+| Seitlicher Trenner | 0,28 | macht Seitenbooster abwerfbar |
 | Trenner | 0,35 | beginnt eine Stufe, mit Zwischenstufe |
 | Flossen | 0,25 | stabilisieren, sind zugleich Standfüße |
 | Landebeine | 0,25 | klappen nach der Trennung aus |
@@ -70,7 +71,11 @@ Die Standardrakete ist 9,1 hoch, hat zwei Stufen, Schub 38 und 110 Sekunden Trei
 
 **Seitliche Triebwerke und Tanks (Strap-on):** Unter „Seitlich“ gibt es **Seitentriebwerk** (Schub 12), **Seitentank klein** (20 s) und **Seitentank groß** (60 s). Erst die Zeile im Stapel anklicken (sie wird gelb umrandet), dann die Leiste **Seiten 1× / 2× / 4×** wählen und das Teil anklicken – es sitzt dann neben dem Kern dieser Zeile, und zwar als Kette: **Triebwerke unten, Tanks darüber**, egal in welcher Reihenfolge du klickst. Mehrere seitliche Teile auf derselben Zeile bauen also einen Booster. Sie zählen mit Schub und Treibstoff zur Stufe, zünden mit ihr, fallen mit ihr ab und vergrößern den Fußabdruck für die Kollision. Mit **Streben** verbindest du sie mit dem Kern – die Streben halten, was sie versprechen: Sie sind am Modell fest und fallen mit ihrer Stufe.
 
-**Streben (wie in KSP):** Links unten „🔗 Strebe setzen“ anklicken, dann **zwei Punkte an der Rakete** in der Vorschau anklicken – zwischen ihnen entsteht ein Strebenbalken (der erste Punkt wird gelb markiert). Weitere Paare sind möglich, „Letztes weg“ nimmt im Streben-Modus die letzte Strebe zurück. Jede Strebe hängt an der Stufe, in der ihr unteres Ende sitzt, und fällt mit ihr ab. Streben sind Optik: Das Modell ist starr, es gibt kein Wackeln, das sie verhindern müssten.
+**Streben (wie in KSP):** Links unten „🔗 Strebe setzen“ anklicken, dann **zwei Punkte an der Rakete** in der Vorschau anklicken – zwischen ihnen entsteht ein Strebenbalken (der erste Punkt wird gelb markiert). Die eingestellte **Symmetrie (Seiten 1× / 2× / 4×)** gilt auch hier: die Strebe wird rund um die Raketenachse gespiegelt, 2× ergibt also rechts und links je einen Balken. Weitere Paare sind möglich, „Letztes weg“ nimmt im Streben-Modus die letzte Strebe zurück. Jede Strebe hängt an der Stufe, in der ihr unteres Ende sitzt, und fällt mit ihr ab. Streben sind Optik: Das Modell ist starr, es gibt kein Wackeln, das sie verhindern müssten.
+
+**Seitlichen Trenner benutzen:** Setz unter „Seitlich“ einen **Seitlichen Trenner** an die Zeile, an der der Booster hängen soll (er wird automatisch ganz unten in der Seitenkette einsortiert), darüber Triebwerk und Tank. Im Flug trennt die **Leertaste zuerst die Seitenbooster** ab (sie fliegen seitlich weg, ihr Schub und Tank gehen mit) – erst der nächste Druck trennt die Kernstufe. Ohne Trenner bleibt der Booster für immer an seiner Stufe.
+
+**Navball (Kurskugel, unten links):** Im Flug zeigt die Kugel blauen Himmel und braunen Boden in der Lage des Fahrzeugs – das gelbe Kreuz in der Mitte ist die Nase. Marken: **prograd** (grüner Kreis mit Punkt, Richtung der Bewegung), **retrograde** (Kreis mit Kreuz), **radial** (blauer Punkt, vom Planeten weg) und das **Ziel** (lila Raute). Das Tastenfeld rutscht im Flug nach oben, damit die Kugel Platz hat.
 
 **Karte (Taste M, wie in KSP):** Die Kamera fliegt weit hinaus. Die orange Linie zeigt, wohin das Fahrzeug ohne Schub fliegt. **Ap** ist der höchste und **Pe** der tiefste Punkt der Umlaufbahn, 💥 zeigt eine Einschlagstelle. Mit einem Ziel (🎯 oder Autopilot) zeigt die Karte die nächste Annäherung und wo der Zielplanet dann steht. **Tab** wechselt die Mitte: Fahrzeug, die Planeten, die Sonne. Ziehen dreht, das Mausrad zoomt, Doppelklick stellt zurück. Steuern geht in der Karte weiter.
 

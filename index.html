@@ -26,6 +26,10 @@ canvas{display:block}
 #zone i{width:14px;height:14px;border-radius:50%;background:#ffd84a;box-shadow:0 0 12px #ffd84a;display:inline-block}
 #zone.night i{background:#8fb4ff;box-shadow:0 0 12px #8fb4ff}
 #keys{bottom:14px;left:14px;display:grid;grid-template-columns:repeat(3,42px);gap:6px;align-items:center}
+#keys.navon{bottom:184px}
+#navball{position:fixed;left:14px;bottom:16px;width:158px;height:158px;border-radius:50%;z-index:4;pointer-events:none;
+  border:2px solid rgba(255,255,255,.32);background:#0a0f1e;
+  box-shadow:0 6px 24px rgba(0,0,0,.55),inset 0 0 22px rgba(0,0,0,.55)}
 .k{height:42px;border-radius:10px;background:#f3f5fa;color:#16203a;display:grid;place-items:center;font-weight:700;font-size:18px;box-shadow:0 4px 0 #9aa6c2;transition:transform .08s,background .08s}
 .k.on{transform:translateY(3px);box-shadow:0 1px 0 #9aa6c2;background:#ffd84a}
 .k span{display:block;font-size:10px;font-weight:500;line-height:1;margin-top:-8px}
@@ -162,7 +166,7 @@ canvas{display:block}
   <b>W</b> Nase runter<br>
   <b>S</b> Nase hoch<br>
   <b>A / D</b> oder <b>Q / E</b> links / rechts<br>
-  <b>Leertaste</b> Stufe 1 abtrennen<br>
+  <b>Leertaste</b> Booster / Stufe abtrennen<br>
   <b>L</b> Landeautomatik (Ziel anvisieren)<br>
   <b>C</b> Kamera wechseln<br>
   <b>E</b> aussteigen (gelandet)<br>
@@ -207,6 +211,7 @@ canvas{display:block}
 <div id="mapBar" class="panel hide"></div>
 <div id="flight" class="panel hide"></div>
 <div id="reticle" class="hide"></div>
+<canvas id="navball" width="170" height="170" class="hide"></canvas>
 <div id="hint" class="panel hide"></div>
 <div id="busy" class="hide">Planet wird gebaut …</div>
 <div id="vab" class="hide">
@@ -738,6 +743,7 @@ const PART_LIST=[
   {id:'pod-big',  name:'Große Kapsel',       cat:'Kapsel',    icon:'🛰️', h:2.9,  r:1.28, pod:true, door:.7, noWidth:true, info:'zwei Fenster'},
   {id:'nose',     name:'Spitze',             cat:'Kapsel',    icon:'🔺', h:1.4,  r:1.05, noWidth:true, info:'leichter Abschluss'},
   // Seitlich: wird nicht auf den Stapel gesetzt, sondern neben den Kern der gewählten Zeile
+  {id:'rsep',     name:'Seitlicher Trenner', cat:'Seitlich',  icon:'✂️', h:.28,  r:.34, side:true, radialSep:true},
   {id:'stank-s',  name:'Seitentank klein',   cat:'Seitlich',  icon:'🛢️', h:.9,   r:.48, fuel:20, side:true},
   {id:'stank-l',  name:'Seitentank groß',    cat:'Seitlich',  icon:'🛢️', h:2.4,  r:.6,  fuel:60, side:true},
   {id:'sengine',  name:'Seitentriebwerk',    cat:'Seitlich',  icon:'🔥', h:.5,   r:.38, thrust:12, side:true},
@@ -751,6 +757,15 @@ const SYMS=[1,2,4];
 let newW=1, newL=1, newSym=2, selRow=0;
 let designStruts=[];                       // Streben: je {a:[x,y,z], b:[x,y,z]} in Raketenkoordinaten
 let strutMode=false, strutA=null;          // Streben-Werkzeug: erster Klick wartet auf den zweiten
+// Eine Strebe setzen – mit der eingestellten Symmetrie rund um die Raketenachse gespiegelt
+function pushStruts(a,b,n){
+  const N=SYMS.indexOf(n)>=0?n:newSym, base=N===1?0:Math.PI/4;
+  for(let k=0;k<N;k++){
+    const ang=base+k*2*Math.PI/N;
+    const rot=p=>new V(p[0],p[1],p[2]).applyAxisAngle(UP,ang).toArray();
+    designStruts.push({a:rot(a),b:rot(b)});
+  }
+}
 // Ein Bauplan-Eintrag: {id, w, l, side:[{id,n}]} – side sind seitlich angesetzte Teile (n = Symmetrie)
 const entryOf=e=>{
   if(typeof e==='string')return {id:e,w:1,l:1,side:[]};
@@ -893,7 +908,14 @@ function buildPart(id,parent,ctx){
       add(new THREE.SphereGeometry(.045,8,6),M.grey,0,1.42,0);
       break;
     }
-    // ---------- Seitlich: Strap-on-Tanks und -Triebwerke ----------
+    // ---------- Seitlich: Strap-on-Tanks, -Triebwerke und radialer Trenner ----------
+    case 'rsep':{
+      add(new THREE.CylinderGeometry(R,R,h,20),M.dark,0,h/2,0);          // Trennring
+      ringP(R+.01,.03,h*.5,M.stripe);
+      for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;add(new THREE.CylinderGeometry(.025,.025,.06,6),M.grey,Math.cos(a)*(R+.01),h*.8,Math.sin(a)*(R+.01));}
+      add(new THREE.BoxGeometry(.1,.12,.1),M.red,0,h*.5,R);              // Sprengbolzen
+      break;
+    }
     case 'stank-s': case 'stank-l':{
       add(lathe([[.001,0],[R*.86,0],[R,.18],[R,h-.3],[R*.8,h-.12],[.001,h]],26),M.hull,0,0,0);
       ringP(R+.005,.022,h*.35,M.dark);
@@ -917,7 +939,7 @@ function buildPart(id,parent,ctx){
 function buildStack(list){
   const g=new THREE.Group(),sections=[];
   let y=0,door=0,sec=null,foot=1.6;
-  const newSec=()=>{sec={group:new THREE.Group(),y0:y,h:0,thrust:0,fuelBase:0,fuelMax:0,fuel:0,flames:[],legs:null};sec.group.position.y=y;g.add(sec.group);sections.push(sec);};
+  const newSec=()=>{sec={group:new THREE.Group(),y0:y,h:0,thrust:0,fuelBase:0,fuelMax:0,fuel:0,flames:[],legs:null,side:[]};sec.group.position.y=y;g.add(sec.group);sections.push(sec);};
   for(const raw of list){
     const e=entryOf(raw),p=PARTS[e.id];if(!p)continue;
     const w=p.noWidth?1:e.w;
@@ -936,30 +958,33 @@ function buildStack(list){
     if(res.legs)sec.legs=res.legs;
     if(p.pod)door=y+p.door;
     foot=Math.max(foot,(p.foot||p.r+.5)*w);
-    // Seitliche Teile (Strap-on): Kette neben dem Kern – Triebwerke unten, Tanks darüber
+    // Seitliche Teile (Strap-on): Kette neben dem Kern – Trenner unten, dann Triebwerke, dann Tanks
     const coreR=p.r*w;
     const sideParts=(e.side||[]).map(sd=>({sd,sp:PARTS[sd.id]})).filter(o=>o.sp);
     if(sideParts.length){
-      sideParts.sort((A,B)=>(B.sp.thrust?1:0)-(A.sp.thrust?1:0));
+      const rank=o=>o.sp.radialSep?0:(o.sp.thrust?1:2);
+      sideParts.sort((A,B)=>rank(A)-rank(B));
       const n=sideParts.reduce((m,o)=>Math.max(m,o.sd.n||2),1);
       const base=n===1?0:Math.PI/4;
+      const info={thrust:0,fuelBase:0,fuelMax:0,flames:[],groups:[],sep:sideParts.some(o=>!!o.sp.radialSep),dropped:false};
       for(let k=0;k<n;k++){
         const holder=new THREE.Group();
         holder.position.y=y-sec.y0;
         holder.rotation.y=base+k*2*Math.PI/n;
-        sec.group.add(holder);
+        sec.group.add(holder);info.groups.push(holder);
         let sy=0;
         for(const {sd,sp} of sideParts){
           const off=coreR+sp.r+.06;                 // Abstand der Seitenachse vom Kern
           const bp=new THREE.Group();bp.position.set(off,sy,0);holder.add(bp);
           const r2=buildPart(sd.id,bp)||{};
-          if(sp.thrust)sec.thrust+=Math.round(sp.thrust);
-          if(sp.fuel)sec.fuelBase+=Math.round(sp.fuel);
-          if(r2.flame)sec.flames.push(r2.flame);
+          if(sp.thrust){const t=Math.round(sp.thrust);sec.thrust+=t;info.thrust+=t;}
+          if(sp.fuel){const f=Math.round(sp.fuel);sec.fuelBase+=f;info.fuelBase+=f;}
+          if(r2.flame){sec.flames.push(r2.flame);info.flames.push(r2.flame);}
           foot=Math.max(foot,off+sp.r);
           sy+=sp.h;
         }
       }
+      sec.side.push(info);
     }
     y+=hEff;sec.h=y-sec.y0;
     if(p.decouple)sec=null;               // ab hier beginnt die nächste Stufe
@@ -978,7 +1003,11 @@ function buildStack(list){
     for(const sec of sections)if(lo>=sec.y0-.02&&lo<=sec.y0+sec.h+.02){tgt=sec;break;}
     if(tgt){m.position.y-=tgt.y0;tgt.group.add(m);}else g.add(m);
   }
-  for(const s of sections){s.fuelMax=Math.max(1,Math.round(s.fuelBase*fk));s.fuel=s.fuelMax;if(s.legs)s.legs.visible=false;}
+  for(const s of sections){
+    s.fuelMax=Math.max(1,Math.round(s.fuelBase*fk));s.fuel=s.fuelMax;
+    if(s.legs)s.legs.visible=false;
+    for(const si of s.side)si.fuelMax=Math.max(1,Math.round(si.fuelBase*fk));
+  }
   const height=Math.max(1,y);
   return {g,sections,height,doorY:door||height*.65,foot,
     thrust:sections.reduce((a,s)=>a+s.thrust,0),fuel:sections.reduce((a,s)=>a+s.fuelBase,0)};
@@ -1828,6 +1857,74 @@ function updateLabels(){
   });
 }
 
+// ---------- Navball (Kurskugel wie in KSP, unten links) ----------
+// Die Kugel zeigt Himmel (blau) und Boden (braun) in der Lage des Fahrzeugs: Das Kreuz in der Mitte
+// ist die Nase, die Kugel dreht sich darunter weg. Marken: prograd, retrograde, radial, Ziel.
+const navballEl=document.getElementById('navball'), navCtx=navballEl.getContext('2d');
+const NB=64;
+const navBuf=document.createElement('canvas');navBuf.width=navBuf.height=NB;
+const navBufCtx=navBuf.getContext('2d');
+const navImg=navBufCtx.createImageData(NB,NB);
+const navF=new V(),navR=new V(),navC=new V(),navUp=new V(),navD=new V(),navP=new V(),navT=new V();
+function drawNavball(){
+  const v=veh;if(!v)return;
+  const pl=nearest(v.pos);
+  navF.set(0,v.kind==='plane'?0:1,v.kind==='plane'?1:0).applyQuaternion(v.q);   // Nase bzw. Bug
+  navR.set(1,0,0).applyQuaternion(v.q);
+  navC.crossVectors(navF,navR).normalize();navR.crossVectors(navC,navF).normalize();
+  navUp.copy(v.pos).sub(pl.c).normalize();                                        // Himmel = weg vom Planeten
+  const px=navImg.data,half=(NB-1)/2;
+  for(let j=0;j<NB;j++){
+    const Y=-(j-half)/half;
+    for(let i=0;i<NB;i++){
+      const X=(i-half)/half,r2=X*X+Y*Y,k=(j*NB+i)*4;
+      if(r2>1){px[k+3]=0;continue;}
+      const z=Math.sqrt(1-r2);
+      navD.set(navR.x*X-navC.x*Y+navF.x*z,navR.y*X-navC.y*Y+navF.y*z,navR.z*X-navC.z*Y+navF.z*z);
+      const sh=.7+.3*z;
+      if(navD.dot(navUp)>0){px[k]=60*sh|0;px[k+1]=118*sh|0;px[k+2]=212*sh|0;}
+      else{px[k]=142*sh|0;px[k+1]=96*sh|0;px[k+2]=58*sh|0;}
+      px[k+3]=255;
+    }
+  }
+  navBufCtx.putImageData(navImg,0,0);
+  const W=navballEl.width,H=navballEl.height,R=W/2-3;
+  navCtx.clearRect(0,0,W,H);
+  navCtx.drawImage(navBuf,0,0,W,H);
+  const at=d=>{navP.copy(d);if(navP.dot(navF)<=.03)return null;return {x:W/2+navP.dot(navR)*R,y:H/2-navP.dot(navC)*R};};
+  const ring=(p,style,fn)=>{
+    if(!p)return;
+    navCtx.strokeStyle=style;navCtx.fillStyle=style;navCtx.lineWidth=2;
+    navCtx.beginPath();navCtx.arc(p.x,p.y,7,0,Math.PI*2);navCtx.stroke();
+    if(fn)fn(p);
+  };
+  if(v.vel.length()>2){
+    navT.copy(v.vel).normalize();
+    ring(at(navT),'#7dffa0',p=>{navCtx.beginPath();navCtx.arc(p.x,p.y,2.6,0,Math.PI*2);navCtx.fill();});
+    navT.negate();
+    ring(at(navT),'#7dffa0',p=>{navCtx.beginPath();
+      navCtx.moveTo(p.x-4,p.y-4);navCtx.lineTo(p.x+4,p.y+4);
+      navCtx.moveTo(p.x+4,p.y-4);navCtx.lineTo(p.x-4,p.y+4);navCtx.stroke();});
+  }
+  ring(at(navUp),'#8fd0ff',p=>{navCtx.beginPath();navCtx.arc(p.x,p.y,2.6,0,Math.PI*2);navCtx.fill();});
+  const tgt=AP.on?AP.L:(aimPl?aimPl.c:null);
+  if(tgt){
+    navT.subVectors(tgt,v.pos).normalize();
+    const p=at(navT);
+    if(p){navCtx.strokeStyle='#c9a8ff';navCtx.lineWidth=2;navCtx.beginPath();
+      navCtx.moveTo(p.x,p.y-6);navCtx.lineTo(p.x+6,p.y);navCtx.lineTo(p.x,p.y+6);navCtx.lineTo(p.x-6,p.y);
+      navCtx.closePath();navCtx.stroke();}
+  }
+  navCtx.strokeStyle='#ffd84a';navCtx.lineWidth=2;
+  navCtx.beginPath();navCtx.arc(W/2,H/2,10,0,Math.PI*2);navCtx.stroke();
+  navCtx.beginPath();
+  navCtx.moveTo(W/2-15,H/2);navCtx.lineTo(W/2-11,H/2);
+  navCtx.moveTo(W/2+11,H/2);navCtx.lineTo(W/2+15,H/2);
+  navCtx.moveTo(W/2,H/2-15);navCtx.lineTo(W/2,H/2-11);
+  navCtx.moveTo(W/2,H/2+11);navCtx.lineTo(W/2,H/2+15);
+  navCtx.stroke();
+}
+
 // ---------- Figur bewegen und animieren ----------
 const axis=new V(), right=new V(), want=new V(), look=new V(), qTmp=new THREE.Quaternion();
 let snapCam=true, last=performance.now(), zoneState='';
@@ -2103,13 +2200,43 @@ function updateRocket(dt){
   }
 }
 
-// Stufentrennung wie in KSP: der unterste Abschnitt mit dem Trenner fällt ab, der Rest fliegt weiter
+// Stufentrennung: zuerst fliegen seitliche Booster mit radialem Trenner weg, dann fällt der
+// unterste Abschnitt mit seinem Trenner ab und der Rest fliegt weiter.
 function stage(){
   const v=RK,secs=rocket.sections;
-  if(v.landed||!v.alive||v.sect>=secs.length-1) return;
-  const sec=secs[v.sect],H=sec.h;
+  if(v.landed||!v.alive) return;
+  const sec=secs[v.sect];
   nose.set(0,1,0).applyQuaternion(v.q);
   rocket.g.position.copy(v.pos);rocket.g.quaternion.copy(v.q);rocket.g.updateMatrixWorld(true);
+  // radiale Trenner: Seitenbooster abwerfen (Schub und Tank gehen mit)
+  const jett=sec.side.filter(s=>s.sep&&!s.dropped);
+  if(jett.length){
+    for(const s of jett){
+      s.dropped=true;
+      sec.thrust=Math.max(0,sec.thrust-s.thrust);
+      sec.fuelMax=Math.max(1,sec.fuelMax-s.fuelMax);
+      sec.fuel=Math.min(sec.fuel,sec.fuelMax);
+      sec.flames=sec.flames.filter(f=>s.flames.indexOf(f)<0);
+      for(const gp of s.groups){
+        if(!gp.parent)continue;
+        scene.attach(gp);
+        const out=gp.position.clone().sub(v.pos);
+        if(out.lengthSq()<1e-6)out.set(1,0,0);
+        out.normalize();
+        droppedList.push({o:gp,vel:v.vel.clone().addScaledVector(out,7).addScaledVector(nose,-1.5),
+          w:randDir().multiplyScalar(1.4),t:0});
+      }
+    }
+    boom(false);
+    for(let i=0;i<50;i++){
+      const d=randDir();
+      smoke.spawn(tmp.copy(v.pos).addScaledVector(d,2),d.multiplyScalar(6).add(v.vel),.8+Math.random(),[.9,.9,.92],[.5,.5,.55],1.2,5,.6,.8,0);
+    }
+    hint('✂️ <b>Seitenbooster abgetrennt!</b> <b>Leertaste</b> trennt die nächste Stufe');hintTimer=2.5;
+    return;
+  }
+  if(v.sect>=secs.length-1) return;
+  const H=sec.h;
   scene.attach(sec.group);
   droppedList.push({o:sec.group,vel:v.vel.clone().addScaledVector(nose,-3),w:randDir().multiplyScalar(.6),t:0});
   // der Rest rückt nach: gleiche Stelle im All, nur der Ursprung wandert nach oben
@@ -2770,6 +2897,11 @@ function frame(now){
       (AP.on?`<em class="ap">🤖 Autopilot → ${AP.pl.name}${apWarp(veh)>1?' ⏩ '+apWarp(veh)+'×':''}</em>`:!veh.landed?`<span class="aim">🎯 ${aimPl?aimPl.name:'–'} <small>L landen</small></span>`:'')+
       (veh.landed?'<em class="ok">'+(veh===PL&&veh.gs>1?'rollt':'gelandet')+'</em>':danger?'<em class="warn">Zu schnell!</em>':'');
   }
+  // Navball unten links: nur im Flug zeigen, das Tastenfeld rutscht dann nach oben
+  const showNav=mode==='fly'&&!!veh&&veh.alive;
+  navballEl.classList.toggle('hide',!showNav);
+  document.getElementById('keys').classList.toggle('navon',showNav);
+  if(showNav)drawNavball();
   updateSky();
   updateLabels();
 
@@ -2925,7 +3057,7 @@ function buildPalette(force){
   const hs=document.createElement('div');hs.className='vabCat';hs.textContent='Streben';vabPaletteEl.appendChild(hs);
   const sb=document.createElement('button');sb.type='button';sb.className='vabPart'+(strutMode?' on':'');
   sb.innerHTML='<span class="ic">🔗</span><span><b>Strebe setzen</b><small>'+
-    (strutMode?'Klick zwei Punkte an der Rakete':'verbindet zwei Punkte wie in KSP')+'</small></span>';
+    (strutMode?'Klick zwei Punkte an der Rakete':'verbindet zwei Punkte wie in KSP')+' · '+newSym+'×</small></span>';
   sb.addEventListener('click',()=>{strutMode=!strutMode;strutA=null;buildPalette(true);vabRefresh();});
   vabPaletteEl.appendChild(sb);
 }
@@ -3039,7 +3171,7 @@ vabView.addEventListener('pointerdown',e=>{
     if(hits.length){
       const p=vabModel.worldToLocal(hits[0].point.clone());
       if(!strutA)strutA=[p.x,p.y,p.z];
-      else{designStruts.push({a:strutA,b:[p.x,p.y,p.z]});strutA=null;}
+      else{pushStruts(strutA,[p.x,p.y,p.z]);strutA=null;}
       vabRefresh();return;
     }
   }
@@ -3069,7 +3201,7 @@ if(location.search.includes('debug')) window.__dbg={TR3,clearings,get veh(){retu
   get design(){return design.slice();},set design(v){design=Array.isArray(v)?v.slice():[];if(vabOpen)vabRefresh();},
   get struts(){return designStruts.map(s=>({a:s.a.slice(),b:s.b.slice()}));},
   set struts(v){designStruts=Array.isArray(v)?v.map(s=>({a:s.a.slice(),b:s.b.slice()})):[];if(vabOpen)vabRefresh();},
-  addStrut(a,b){designStruts.push({a:a.slice(),b:b.slice()});if(vabOpen)vabRefresh();},
+  addStrut(a,b,n){pushStruts(a,b,n);if(vabOpen)vabRefresh();},
   get strutMode(){return strutMode;},set strutMode(v){strutMode=!!v;strutA=null;if(vabOpen){buildPalette(true);vabRefresh();}},
   get vabOpen(){return vabOpen;},
   goToTower(){placeHero(HOME,padLocal(TOWER_X+1.6,0,-1.6),padLocal(TOWER_X,0,0));},
