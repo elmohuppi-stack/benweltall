@@ -161,7 +161,7 @@ canvas{display:block}
   <b>Caps Lock</b> Dauerschub an/aus<br>
   <b>W</b> Nase runter<br>
   <b>S</b> Nase hoch<br>
-  <b>A / D</b> links / rechts<br>
+  <b>A / D</b> oder <b>Q / E</b> links / rechts<br>
   <b>Leertaste</b> Stufe 1 abtrennen<br>
   <b>L</b> Landeautomatik (Ziel anvisieren)<br>
   <b>C</b> Kamera wechseln<br>
@@ -1787,16 +1787,17 @@ let hintNow='',uiMode='',hintTimer=0;
 function hint(t){if(t!==hintNow){hintNow=t;hintEl.innerHTML=t;hintEl.classList.toggle('hide',!t);}}
 function setUiMode(m){
   if(m===uiMode)return; uiMode=m;
-  const fly=m!=='walk', vt=m==='vtol';
+  const fly=m!=='walk', vt=m==='vtol', rk=m==='rocket';
   lbl.w.textContent=fly&&!vt?'runter':'vor';lbl.s.textContent=fly&&!vt?'hoch':'zurück';
   lbl.a.textContent='links';lbl.d.textContent='rechts';
-  lbl.q.textContent=vt?'drehen':'rollen';lbl.e.textContent=vt?'drehen':'rollen';lbl.run.textContent=vt?'hoch':fly?(m==='plane'?'Schub':'Plasma'):'rennen';
+  lbl.q.textContent=rk?'links':vt?'drehen':'rollen';lbl.e.textContent=rk?'rechts':vt?'drehen':'rollen';
+  lbl.run.textContent=vt?'hoch':fly?(m==='plane'?'Schub':'Plasma'):'rennen';
   document.getElementById('helpWalk').classList.toggle('hide',fly);
   document.getElementById('helpFly').classList.toggle('hide',m!=='rocket');
   document.getElementById('helpPlane').classList.toggle('hide',m!=='plane');
   document.getElementById('helpVtol').classList.toggle('hide',!vt);
   flightEl.classList.toggle('hide',!fly);
-  document.getElementById('keys').classList.toggle('plane',m==='plane'||vt);
+  document.getElementById('keys').classList.toggle('plane',m==='plane'||vt||rk);
   updateInfo();
 }
 // Namen der Planeten am Himmel; verdeckt ein anderer Planet die Sicht, bleibt das Schild weg
@@ -2058,8 +2059,8 @@ function updateRocket(dt){
     nose.set(0,1,0).applyQuaternion(v.q);
   }
   if(!apOn&&!v.landed){
-    // W Nase runter, S Nase hoch, A links, D rechts (aus Sicht der Kamera hinter der Rakete)
-    const pitch=(keys.w?1:0)-(keys.s?1:0), side=(keys.a?1:0)-(keys.d?1:0);
+    // W Nase runter, S Nase hoch, A/D oder Q/E links/rechts (aus Sicht der Kamera hinter der Rakete)
+    const pitch=(keys.w?1:0)-(keys.s?1:0), side=((keys.a||keys.q)?1:0)-((keys.d||keys.e)?1:0);
     if(pitch) v.q.multiply(qTmp.setFromAxisAngle(AX,pitch*TURN*dt));
     if(side) v.q.multiply(qTmp.setFromAxisAngle(AZ,-side*TURN*dt));
     v.q.normalize();nose.set(0,1,0).applyQuaternion(v.q);

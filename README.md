@@ -38,7 +38,7 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 | Caps Lock | Dauerschub: Triebwerk bleibt an, bis man Caps Lock wieder drückt |
 | M | Karte mit Flugbahn |
 | W / S | Nase runter / hoch |
-| A / D | nach links / rechts |
+| A / D oder Q / E | nach links / rechts drehen |
 | Leertaste | Stufe 1 abtrennen |
 | L | Landeautomatik an/aus |
 | C | Kamera wechseln: Auto / Folgen / Ziel / Seite |
