@@ -93,6 +93,7 @@ canvas{display:block}
 .vabPart{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin:0 0 6px;padding:6px 8px;
   border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#fff;font:inherit;cursor:pointer}
 .vabPart:hover{background:rgba(255,216,74,.2);border-color:#ffd84a}
+.vabPart.on{background:rgba(255,216,74,.28)!important;border-color:#ffd84a!important;box-shadow:0 0 0 2px rgba(255,216,74,.35)}
 .vabPart .ic{font-size:20px;line-height:1}
 .vabPart b{display:block;font-size:14px;font-weight:700}
 .vabPart small{display:block;font-size:11px;opacity:.72}
@@ -113,6 +114,7 @@ canvas{display:block}
 .vabRow.cut{border:1px dashed rgba(255,216,74,.7)}
 .vabRow.sel{outline:2px solid #ffd84a;outline-offset:1px;background:rgba(255,216,74,.12)}
 .vabRow{cursor:grab}
+.vabPart{cursor:grab}
 .vabDrop{height:3px;border-radius:2px;background:#ffd84a;margin:0 4px;box-shadow:0 0 8px rgba(255,216,74,.85);
   pointer-events:none}
 body.vabdrag{cursor:grabbing;user-select:none}
@@ -219,7 +221,7 @@ body.vabdrag .vabPart{opacity:.6}
 <div id="busy" class="hide">Planet wird gebaut …</div>
 <div id="vab" class="hide">
   <div class="vabTop"><h2>🛠️ Montagehalle</h2>
-    <div class="vabHint">Teil links anklicken: Es kommt oben auf den Stapel. Unten sitzt das Triebwerk, oben die Kapsel – ein Trenner beginnt eine neue Stufe. Ziehen in der Mitte dreht die Vorschau, <b>B</b> oder Esc schließt die Halle.</div></div>
+    <div class="vabHint">Teil links anklicken – es hängt dann an der Maus: über die Rakete fahren, der grüne Ring zeigt die Stelle (obere Hälfte = darüber, untere = darunter), und mit einem Klick in die Vorschau setzt du es fest. Seitliche Teile hängen sich neben die Zeile, über der du klickst. Ziehen in der Mitte dreht die Vorschau, <b>Esc</b>/Rechtsklick legt das Teil zurück, <b>B</b> schließt die Halle.</div></div>
   <div class="vabBody">
     <div id="vabPalette" class="vabCol">
       <div class="vabWidth" id="vabWidth"></div>
@@ -950,11 +952,11 @@ function buildPart(id,parent,ctx){
 
 // ---------- Der Stapel: aus den Teilen werden Stufen (unten → oben) ----------
 function buildStack(list){
-  const g=new THREE.Group(),sections=[];
+  const g=new THREE.Group(),sections=[],spans=[];
   let y=0,door=0,sec=null,foot=1.6;
   const newSec=()=>{sec={group:new THREE.Group(),y0:y,h:0,thrust:0,fuelBase:0,fuelMax:0,fuel:0,flames:[],legs:null,side:[]};sec.group.position.y=y;g.add(sec.group);sections.push(sec);};
-  for(const raw of list){
-    const e=entryOf(raw),p=PARTS[e.id];if(!p)continue;
+  for(let di=0;di<list.length;di++){
+    const raw=list[di],e=entryOf(raw),p=PARTS[e.id];if(!p)continue;
     const w=p.noWidth?1:e.w;
     const l=p.lenScale?e.l:1;
     const growY=p.thrust?1+(w-1)*.35:1;        // breitere Triebwerke werden auch etwas größer
@@ -963,7 +965,9 @@ function buildStack(list){
     const pg=new THREE.Group();
     pg.position.y=y-sec.y0;
     pg.scale.set(w,growY,w);
+    pg.userData.di=di;                         // welches Teil des Bauplans steckt hier drin (für die Maus)
     sec.group.add(pg);
+    spans[di]={y0:y,y1:y+hEff,r:p.r*w,coreR:p.r*w,h:hEff};
     const res=buildPart(e.id,pg,{hEff})||{};
     if(p.thrust)sec.thrust+=Math.round(p.thrust*w*w);      // größere Düse = mehr Schub
     if(res.flame)sec.flames.push(res.flame);
@@ -984,6 +988,7 @@ function buildStack(list){
         const holder=new THREE.Group();
         holder.position.y=y-sec.y0;
         holder.rotation.y=base+k*2*Math.PI/n;
+        holder.userData.di=di;                  // Treffer am Booster gehört zur Zeile di
         sec.group.add(holder);info.groups.push(holder);
         let sy=0;
         for(const {sd,sp} of sideParts){
@@ -1022,7 +1027,7 @@ function buildStack(list){
     for(const si of s.side)si.fuelMax=Math.max(1,Math.round(si.fuelBase*fk));
   }
   const height=Math.max(1,y);
-  return {g,sections,height,doorY:door||height*.65,foot,
+  return {g,sections,height,spans,doorY:door||height*.65,foot,
     thrust:sections.reduce((a,s)=>a+s.thrust,0),fuel:sections.reduce((a,s)=>a+s.fuelBase,0)};
 }
 
@@ -1766,6 +1771,7 @@ function setKey(e,on){const k=map[e.code];if(!k)return;e.preventDefault();keys[k
 addEventListener('keydown',e=>{
   if(vabOpen){                                  // in der Montagehalle gehört die Tastatur der Halle
     e.preventDefault();
+    if(e.code==='Escape'&&heldId){clearHold();return;}       // erst das Teil zurücklegen
     if(e.code==='Escape'||e.code==='KeyB'||e.code==='Enter') closeVab();
     return;
   }
@@ -3035,6 +3041,8 @@ function waveFlags(now){
 // Wie in KSP: links die Teile, in der Mitte die Rakete als 3D-Vorschau, rechts der Stapel.
 // Taste B öffnet und schließt die Halle, „Fertig“ setzt die Rakete auf den Startplatz.
 let vabOpen=false, vabYaw=.7, vabPitch=.18, vabDrag=false, vabPX=0, vabPY=0, vabH=9.1, paletteBuilt=false;
+// Teil in der Hand (KSP-Stil): wird in der Vorschau geführt und per Klick angesetzt
+let heldId=null, heldDims=null, heldTargetInfo=null, heldGhost=null, heldMark=null, vabSpans=[];
 const vabEl=document.getElementById('vab'), vabStackEl=document.getElementById('vabStack'),
   vabPaletteEl=document.getElementById('vabPalette'), vabStatsEl=document.getElementById('vabStats'),
   vabWarnEl=document.getElementById('vabWarn'), vabLaunchBtn=document.getElementById('vabLaunch'),
@@ -3111,9 +3119,9 @@ function buildPalette(force){
           p.decouple?'beginnt eine Stufe':p.pod?(p.info||'Kapsel'):p.fins?'stabilisiert':'klappen aus';
         extra=(p.noWidth?'':' · ⌀ '+fmtW(w))+(p.lenScale?' · ↑ '+fmtW(l):'');
       }
-      const b=document.createElement('button');b.className='vabPart';b.type='button';
+      const b=document.createElement('button');b.className='vabPart'+(heldId===p.id?' on':'');b.type='button';
       b.innerHTML=`<span class="ic">${p.icon}</span><span><b>${p.name}</b><small>${stat}${extra}</small></span>`;
-      b.addEventListener('click',()=>{if(justDragged)return;addPart(p.id);});
+      b.addEventListener('click',()=>{if(justDragged)return;holdPart(p.id);});
       b.addEventListener('pointerdown',ev=>vabDragStart('part',null,p.id,ev));
       vabPaletteEl.appendChild(b);
     }
@@ -3123,12 +3131,12 @@ function buildPalette(force){
   const sb=document.createElement('button');sb.type='button';sb.className='vabPart'+(strutMode?' on':'');
   sb.innerHTML='<span class="ic">🔗</span><span><b>Strebe setzen</b><small>'+
     (strutMode?'Klick zwei Punkte an der Rakete':'verbindet zwei Punkte wie in KSP')+' · '+newSym+'×</small></span>';
-  sb.addEventListener('click',()=>{strutMode=!strutMode;strutA=null;buildPalette(true);vabRefresh();});
+  sb.addEventListener('click',()=>{strutMode=!strutMode;strutA=null;if(strutMode)clearHold(false);buildPalette(true);vabRefresh();});
   vabPaletteEl.appendChild(sb);
 }
 // Was fehlt noch? Erst dann darf die Rakete auf die Rampe.
 function vabWarnings(st){
-  if(!st.sections.length)return 'Noch keine Teile: links ein Triebwerk anklicken.';
+  if(!st.sections.length)return 'Noch keine Teile: links ein Teil anklicken und an die Rakete klicken.';
   const w=[];
   if(!design.some(e=>{const q=PARTS[entryOf(e).id];return !!(q&&q.pod);}))w.push('Oben fehlt eine Kapsel für dich.');
   const first=st.sections[0];
@@ -3140,9 +3148,12 @@ function vabRefresh(){
   const st=buildStack(design);
   if(vabModel){vabScene.remove(vabModel);disposeGroup(vabModel);}
   vabModel=st.g;vabScene.add(vabModel);vabH=st.height;
+  vabSpans=st.spans;                                          // wo sitzt welches Teil (für die Maus)
+  if(heldGhost)heldGhost.visible=false;                        // Geist zeigt sich beim nächsten Mausschritt neu
+  if(heldMark)heldMark.visible=false;
   for(const s of st.sections)if(s.legs)s.legs.visible=true;   // in der Vorschau sind die Beine schon ausgeklappt
   vabStackEl.innerHTML='';
-  if(!design.length)vabStackEl.innerHTML='<div class="vabEmpty">Noch keine Teile. Klick links ein Triebwerk an.</div>';
+  if(!design.length)vabStackEl.innerHTML='<div class="vabEmpty">Noch keine Teile. Links ein Teil anklicken und an die Rakete klicken.</div>';
   for(let i=design.length-1;i>=0;i--){
     const e=entryOf(design[i]),p=PARTS[e.id];
     const row=document.createElement('div');
@@ -3186,7 +3197,8 @@ function vabRefresh(){
   const n=st.sections.length;
   vabStatsEl.innerHTML=`Höhe <b>${st.height.toFixed(1)}</b> · Schub <b>${st.thrust}</b> · Treibstoff <b>${Math.round(st.fuel)} s</b> · <b>${n}</b> Stufe${n===1?'':'n'}`+
     (designStruts.length?` · 🔗 <b>${designStruts.length}</b>`:'')+
-    (strutMode?'<br>🔗 <b>Strebe:</b> zwei Punkte an der Rakete anklicken':'');
+    (strutMode?'<br>🔗 <b>Strebe:</b> zwei Punkte an der Rakete anklicken':'')+
+    (heldId?`<br>🔧 <b>${PARTS[heldId].name}</b> in der Hand – an die Rakete klicken (Ziehen dreht, <b>Esc</b> legt zurück)`:'');
   const warn=vabWarnings(st);
   vabWarnEl.textContent=warn;
   vabLaunchBtn.disabled=!!warn;
@@ -3276,6 +3288,149 @@ function addPart(id){
   }else design.push({id,w:p.noWidth?1:newW,l:p.lenScale?newL:1});
   vabRefresh();
 }
+// ---------- Teile in die Hand nehmen (wie in KSP) ----------
+// Klick in der Palette nimmt das Teil auf: es hängt halb durchsichtig am Mauszeiger, rastet an der Rakete
+// ein (grüner Ring zeigt die Stelle) und wird erst durch einen Klick in die Vorschau wirklich angesetzt.
+// Ziehen dreht weiter die Rakete, Esc oder Rechtsklick legt das Teil zurück.
+function partDims(id){
+  const p=PARTS[id],w=p.noWidth?1:newW,l=p.lenScale?newL:1,growY=p.thrust?1+(w-1)*.35:1;
+  return {p,w,l,growY,hEff:p.h*growY*l};
+}
+function holdPart(id){
+  const p=PARTS[id];if(!p)return;
+  if(heldId===id){clearHold();return;}                 // nochmal geklickt = zurücklegen
+  if(p.side&&!design.length){
+    vabWarnEl.textContent='Erst ein Teil für den Kern bauen, dann seitliche Teile.';vabRefresh();return;
+  }
+  clearHold(false);
+  strutMode=false;strutA=null;
+  heldId=id;heldDims=partDims(id);
+  heldGhost=new THREE.Group();
+  buildPart(id,heldGhost,{hEff:heldDims.hEff});
+  heldGhost.traverse(o=>{                              // halb durchsichtig: noch nicht festgebaut
+    if(o.isMesh){
+      o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.7;
+      o.castShadow=false;o.receiveShadow=false;
+    }
+  });
+  heldGhost.visible=false;
+  vabScene.add(heldGhost);
+  vabView.style.cursor='crosshair';
+  vabWarnEl.textContent='';
+  buildPalette(true);vabRefresh();
+}
+function clearHold(rerender){
+  if(heldGhost){
+    vabScene.remove(heldGhost);
+    heldGhost.traverse(o=>{if(o.isMesh&&o.material&&o.material.dispose)o.material.dispose();});  // Klone freigeben
+    disposeGroup(heldGhost);heldGhost=null;
+  }
+  if(heldMark){vabScene.remove(heldMark);heldMark.geometry.dispose();heldMark.material.dispose();heldMark=null;}
+  heldTargetInfo=null;
+  if(heldId){heldId=null;heldDims=null;vabView.style.cursor='';}
+  if(rerender!==false&&vabOpen){buildPalette(true);vabRefresh();}
+}
+// Was liegt unter dem Mauszeiger? Liefert den Bauplan-Index des getroffenen Teils (auch bei Boostern)
+function vabRayAt(clientX,clientY){
+  const r=vabView.getBoundingClientRect();
+  vabNdc.x=((clientX-r.left)/r.width)*2-1;
+  vabNdc.y=-((clientY-r.top)/r.height)*2+1;
+  vabRay.setFromCamera(vabNdc,vabCam);
+  return vabRay;
+}
+function vabPickAt(clientX,clientY){
+  if(!vabModel)return null;
+  vabRayAt(clientX,clientY);
+  const hits=vabRay.intersectObject(vabModel,true);
+  for(const h of hits){
+    let o=h.object,di,vis=true;
+    while(o){
+      if(o.visible===false)vis=false;                 // unsichtbare Flammen nicht anklickbar
+      if(di===undefined&&o.userData&&o.userData.di!==undefined)di=o.userData.di;
+      o=o.parent;
+    }
+    if(!vis||di===undefined)continue;
+    return {di,point:vabModel.worldToLocal(h.point.clone())};
+  }
+  return null;
+}
+// Wo landet ein seitliches Teil an der Zeile di? (gleiche Sortierung wie in buildStack)
+function sideGeom(di,addId){
+  const e=entryOf(design[di]),p=PARTS[e.id],w=p.noWidth?1:e.w;
+  const rank=q=>q.radialSep?0:(q.thrust?1:(q.sideNose?3:2));
+  const entries=(e.side||[]).map(sd=>({q:PARTS[sd.id],n:sd.n||2})).filter(o=>o.q);
+  const N=Math.max(newSym,...entries.map(o=>o.n));
+  const rn=rank(PARTS[addId]);
+  let sy=0;
+  for(const o of entries)if(rank(o.q)<=rn)sy+=o.q.h;
+  const off=p.r*w+PARTS[addId].r+.06,ang=N===1?0:Math.PI/4;
+  return {off,sy,ang,N};
+}
+// Ziel unter dem Mauszeiger bestimmen und den Geist dorthin stellen
+function updateHold(clientX,clientY){
+  if(!heldId||!heldGhost)return;
+  const p=PARTS[heldId],hit=design.length?vabPickAt(clientX,clientY):null;
+  let t=null;
+  if(!design.length&&!p.side)t={kind:'stack',idx:0,y:0,di:-1};
+  else if(hit&&vabSpans[hit.di]){
+    const sp=vabSpans[hit.di];
+    if(p.side){
+      const sg=sideGeom(hit.di,heldId);
+      t={kind:'side',di:hit.di,y:sp.y0+sg.sy,gx:Math.cos(sg.ang)*sg.off,gz:-Math.sin(sg.ang)*sg.off,gang:sg.ang};
+    }else{
+      const above=hit.point.y>=(sp.y0+sp.y1)*.5;      // obere Hälfte = darüber ansetzen, untere = darunter
+      t={kind:'stack',idx:above?hit.di+1:hit.di,y:above?sp.y1:sp.y0-heldDims.hEff,di:hit.di};
+    }
+  }
+  heldTargetInfo=t;
+  if(!t){                                 // nichts unter der Maus: Teil schwebt am Mauszeiger mit
+    if(heldMark)heldMark.visible=false;
+    const ray=vabRayAt(clientX,clientY).ray;
+    const dist=vabCam.position.distanceTo(vabTarget);
+    heldGhost.position.copy(ray.origin).addScaledVector(ray.direction,dist);
+    heldGhost.rotation.y=0;
+    heldGhost.scale.set(heldDims.w,heldDims.growY,heldDims.w);
+    heldGhost.visible=true;
+    return;
+  }
+  if(t.kind==='side'){
+    heldGhost.position.set(t.gx,t.y,t.gz);heldGhost.rotation.y=t.gang;heldGhost.scale.set(1,1,1);
+  }else{
+    heldGhost.position.set(0,t.y,0);heldGhost.rotation.y=0;
+    heldGhost.scale.set(heldDims.w,heldDims.growY,heldDims.w);
+  }
+  heldGhost.visible=true;
+  if(!heldMark){
+    heldMark=new THREE.Mesh(new THREE.TorusGeometry(1,.05,8,36),
+      new THREE.MeshBasicMaterial({color:0x38e08a,transparent:true,opacity:.92,depthWrite:false}));
+    heldMark.rotation.x=Math.PI/2;
+    vabScene.add(heldMark);
+  }
+  heldMark.visible=true;
+  heldMark.position.set(t.kind==='side'?t.gx:0,t.y,t.kind==='side'?t.gz:0);
+  heldMark.scale.setScalar(p.r*1.4);
+}
+// Teil wirklich ansetzen
+function placeHeld(){
+  if(!heldId)return false;
+  if(!heldTargetInfo){
+    vabWarnEl.textContent='Zeig mit dem Teil auf die Rakete – dann rastet es ein (grüner Ring) und der Klick setzt es fest.';
+    return false;
+  }
+  const t=heldTargetInfo,p=PARTS[heldId];
+  if(t.kind==='side'){
+    if(!design[t.di])return false;
+    const en=entryOf(design[t.di]);en.side.push({id:heldId,n:newSym});design[t.di]=en;selRow=t.di;
+  }else{
+    const idx=clamp(t.idx,0,design.length);
+    design.splice(idx,0,{id:heldId,w:heldDims.w,l:heldDims.l});
+    selRow=clamp(idx,0,design.length-1);
+  }
+  clearHold();
+  vabRefresh();
+  return true;
+}
+
 
 function vabResize(){
   if(!vabR)return;
@@ -3296,11 +3451,12 @@ function openVab(){
   if(mode!=='walk')return;
   if(cur!==HOME){hint('Die Montagehalle steht auf <b>Mein Planet</b>.');hintTimer=2.5;return;}
   vabOpen=true;vabEl.classList.remove('hide');hint('');
-  strutMode=false;strutA=null;
+  strutMode=false;strutA=null;clearHold(false);
   buildPalette(true);vabRefresh();vabResize();
 }
 function closeVab(){
   if(!vabOpen)return;
+  clearHold(false);
   vabOpen=false;vabEl.classList.add('hide');
 }
 function applyDesign(){
@@ -3312,10 +3468,12 @@ function applyDesign(){
   hint('🚀 <b>Rakete fertig!</b> Sie steht am Startplatz – <b>E</b> einsteigen.');hintTimer=5;
   updateInfo();
 }
-// Vorschau mit Maus oder Finger drehen
+// Vorschau mit Maus oder Finger drehen – oder ein Teil in der Hand führen und ansetzen
 const vabRay=new THREE.Raycaster(), vabNdc=new THREE.Vector2();
+let vabPX0=0, vabPY0=0, vabMoved=false;
 vabView.addEventListener('pointerdown',e=>{
-  vabPX=e.clientX;vabPY=e.clientY;
+  vabPX=e.clientX;vabPY=e.clientY;vabPX0=e.clientX;vabPY0=e.clientY;vabMoved=false;
+  if(heldId&&e.button===2){clearHold();return;}          // Rechtsklick legt das Teil zurück
   if(strutMode&&vabModel){                       // Klick auf die Rakete setzt einen Streben-Punkt
     const r=vabView.getBoundingClientRect();
     vabNdc.x=((e.clientX-r.left)/r.width)*2-1;
@@ -3333,13 +3491,39 @@ vabView.addEventListener('pointerdown',e=>{
   if(vabView.setPointerCapture)vabView.setPointerCapture(e.pointerId);
 });
 vabView.addEventListener('pointermove',e=>{
+  if(heldId){
+    if(vabDrag){
+      if(Math.abs(e.clientX-vabPX0)+Math.abs(e.clientY-vabPY0)>5)vabMoved=true;
+      if(vabMoved){                                 // Ziehen dreht die Rakete, Geist wartet
+        vabYaw-=(e.clientX-vabPX)*.01;
+        vabPitch=clamp(vabPitch+(e.clientY-vabPY)*.008,-.9,1.2);
+        if(heldGhost)heldGhost.visible=false;
+        if(heldMark)heldMark.visible=false;
+        vabPX=e.clientX;vabPY=e.clientY;
+      }
+    }else updateHold(e.clientX,e.clientY);           // ohne Taste: Teil folgt der Maus und rastet ein
+    return;
+  }
   if(!vabDrag)return;
   vabYaw-=(e.clientX-vabPX)*.01;
   vabPitch=clamp(vabPitch+(e.clientY-vabPY)*.008,-.9,1.2);
   vabPX=e.clientX;vabPY=e.clientY;
 });
-vabView.addEventListener('pointerup',()=>{vabDrag=false;});
+vabView.addEventListener('pointerup',e=>{
+  vabDrag=false;
+  if(!heldId)return;
+  if(!vabMoved){
+    // Was der Spieler einrasten sieht, wird auch gesetzt – nur ohne Hover (Touch) erst noch einrasten
+    if(!heldTargetInfo)updateHold(e.clientX,e.clientY);
+    placeHeld();
+  }else updateHold(e.clientX,e.clientY);
+});
 vabView.addEventListener('pointercancel',()=>{vabDrag=false;});
+vabView.addEventListener('pointerleave',()=>{
+  if(heldGhost)heldGhost.visible=false;
+  if(heldMark)heldMark.visible=false;
+});
+vabView.addEventListener('contextmenu',e=>{if(heldId){e.preventDefault();clearHold();}});
 document.getElementById('vabUndo').addEventListener('click',()=>{
   if(strutMode&&designStruts.length){designStruts.pop();vabRefresh();return;}
   if(design.length){design.pop();vabRefresh();}
@@ -3356,6 +3540,12 @@ if(location.search.includes('debug')) window.__dbg={TR3,clearings,get veh(){retu
   get struts(){return designStruts.map(s=>({a:s.a.slice(),b:s.b.slice()}));},
   set struts(v){designStruts=Array.isArray(v)?v.map(s=>({a:s.a.slice(),b:s.b.slice()})):[];if(vabOpen)vabRefresh();},
   addStrut(a,b,n){pushStruts(a,b,n);if(vabOpen)vabRefresh();},
+  holdPart,placeHeld,clearHold,vabPickAt,
+  get held(){return heldId;},
+  get heldTarget(){return heldTargetInfo?{kind:heldTargetInfo.kind,idx:heldTargetInfo.idx,di:heldTargetInfo.di,y:+heldTargetInfo.y.toFixed(2)}:null;},
+  get ghost(){return heldGhost?{visible:heldGhost.visible,x:+heldGhost.position.x.toFixed(2),y:+heldGhost.position.y.toFixed(2),z:+heldGhost.position.z.toFixed(2)}:null;},
+  get spans(){return vabSpans.map(s=>s?{y0:+s.y0.toFixed(2),y1:+s.y1.toFixed(2)}:null);},
+  get dragState(){return {vabDrag,vabMoved,heldId};},
   get strutMode(){return strutMode;},set strutMode(v){strutMode=!!v;strutA=null;if(vabOpen){buildPalette(true);vabRefresh();}},
   get vabOpen(){return vabOpen;},
   goToTower(){placeHero(HOME,padLocal(TOWER_X+1.6,0,-1.6),padLocal(TOWER_X,0,0));},
