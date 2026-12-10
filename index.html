@@ -127,11 +127,15 @@ body.vabdrag .vabPart{opacity:.6}
 .vabSub .x{background:none!important;border:0!important;color:#ff9a8a!important;padding:0 4px!important;font-size:13px}
 .vabWidth{display:flex;align-items:center;gap:6px;margin:2px 2px 8px}
 .vabWidth span{font-size:12px;opacity:.7;margin-right:2px}
+.vabWidth b{font-size:12px;color:#ffd84a;min-width:28px;text-align:right}
+.vabSlider{flex:1;min-width:0;height:16px;accent-color:#ffd84a;cursor:pointer}
 .vabWidth button{flex:1;padding:5px 6px!important;font-size:13px!important;border-radius:10px!important}
 .vabWidth button.on{background:#ffd84a!important;color:#1a1a2e!important;border-color:#b8901c!important}
-.vabRow .w{background:rgba(255,216,74,.16)!important;border:0!important;color:#ffd84a!important;
-  padding:1px 6px!important;font-size:12px!important;border-radius:6px!important}
-.vabRow .w:hover{background:rgba(255,216,74,.3)!important}
+.vabRow .w,.vabSub .w{background:rgba(255,216,74,.16)!important;border:0!important;color:#ffd84a!important;
+  padding:1px 6px!important;font-size:12px!important;border-radius:6px!important;touch-action:none;
+  cursor:ew-resize;white-space:nowrap}
+.vabRow .w:hover,.vabSub .w:hover{background:rgba(255,216,74,.3)!important}
+.vabSub .w{padding:1px 4px!important;font-size:11px!important}
 .vabEmpty{opacity:.6;font-size:13px;padding:6px 4px;line-height:1.4}
 #vab .vabFoot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #vabWarn{flex:1;min-width:200px;font-size:15px;color:#ffd0c0}
@@ -221,7 +225,7 @@ body.vabdrag .vabPart{opacity:.6}
 <div id="busy" class="hide">Planet wird gebaut …</div>
 <div id="vab" class="hide">
   <div class="vabTop"><h2>🛠️ Montagehalle</h2>
-    <div class="vabHint">Teil links anklicken – es hängt dann an der Maus: über die Rakete fahren, der grüne Ring zeigt die Stelle (obere Hälfte = darüber, untere = darunter), und mit einem Klick in die Vorschau setzt du es fest. Seitliche Teile hängen sich neben die Zeile, über der du klickst. Ziehen in der Mitte dreht die Vorschau, <b>Esc</b>/Rechtsklick legt das Teil zurück, <b>B</b> schließt die Halle.</div></div>
+    <div class="vabHint">Teil links anklicken – es hängt dann an der Maus: über die Rakete fahren, der grüne Ring zeigt die Stelle (obere Hälfte = darüber, untere = darunter), und mit einem Klick in die Vorschau setzt du es fest. Seitliche Teile hängen sich neben die Zeile, über der du klickst. <b>Gebaute Teile</b> lassen sich direkt in der Vorschau <b>packen und verschieben</b> (Ziehen), Esc legt sie zurück. An den Maßen (⌀ Breite, ↑ Länge) ziehen = stufenlos, klicken = nächstes Raster. Links ziehen dreht, Rechts/Mitte ziehen auch, <b>Mausrad zoomt</b>. <b>B</b> schließt die Halle.</div></div>
   <div class="vabBody">
     <div id="vabPalette" class="vabCol">
       <div class="vabWidth" id="vabWidth"></div>
@@ -735,30 +739,34 @@ let beacon;
 // Jedes Teil wird mit seiner Unterkante bei y = 0 gebaut und hat eine Höhe h.
 // Wie in KSP setzt man die Teile zu einem Stapel zusammen: unten das Triebwerk, oben die Kapsel.
 // Ein Trenner schließt einen Abschnitt ab – beim Fliegen wird daraus eine Stufe.
+// varH: die Geometrie des Teils richtet sich nach der Höhe (Tanks, Kapseln, Spitzen …) –
+// dann steckt die eingestellte Länge direkt im Körper. Teile ohne varH (Düsen, Flossen, Beine)
+// werden über den Maßstab länger/breiter.
 const PART_LIST=[
   {id:'engine-l', name:'Triebwerk „Plasma“', cat:'Triebwerk', icon:'🔥', h:1.0,  r:1.0,  thrust:26},
   {id:'engine-s', name:'Triebwerk „Funke“',  cat:'Triebwerk', icon:'🔥', h:.55,  r:.62,  thrust:12},
-  {id:'tank-l',   name:'Tank groß',          cat:'Tank',      icon:'🛢️', h:3.0,  r:1.14, fuel:70, lenScale:true},
-  {id:'tank-m',   name:'Tank mittel',        cat:'Tank',      icon:'🛢️', h:1.5,  r:1.1,  fuel:40, lenScale:true},
-  {id:'tank-s',   name:'Tank klein',         cat:'Tank',      icon:'🛢️', h:.9,   r:1.0,  fuel:20, lenScale:true},
-  {id:'decoupler',name:'Trenner',            cat:'Technik',   icon:'✂️', h:.35,  r:1.14, decouple:true},
+  {id:'tank-l',   name:'Tank groß',          cat:'Tank',      icon:'🛢️', h:3.0,  r:1.14, fuel:70, varH:true},
+  {id:'tank-m',   name:'Tank mittel',        cat:'Tank',      icon:'🛢️', h:1.5,  r:1.1,  fuel:40, varH:true},
+  {id:'tank-s',   name:'Tank klein',         cat:'Tank',      icon:'🛢️', h:.9,   r:1.0,  fuel:20, varH:true},
+  {id:'decoupler',name:'Trenner',            cat:'Technik',   icon:'✂️', h:.35,  r:1.14, decouple:true, varH:true},
   {id:'fins',     name:'Flossen',            cat:'Technik',   icon:'🪁', h:.25,  r:1.15, fins:true, foot:2.2},
   {id:'legs',     name:'Landebeine',         cat:'Technik',   icon:'🦵', h:.25,  r:1.12, legs:true},
-  {id:'pod',      name:'Kapsel',             cat:'Kapsel',    icon:'🧑‍🚀', h:2.2,  r:1.08, pod:true, door:.6, noWidth:true, info:'Fenster und Tür'},
-  {id:'pod-big',  name:'Große Kapsel',       cat:'Kapsel',    icon:'🛰️', h:2.9,  r:1.28, pod:true, door:.7, noWidth:true, info:'zwei Fenster'},
-  {id:'nose',     name:'Spitze',             cat:'Kapsel',    icon:'🔺', h:1.4,  r:1.05, noWidth:true, info:'leichter Abschluss'},
+  {id:'pod',      name:'Kapsel',             cat:'Kapsel',    icon:'🧑‍🚀', h:2.2,  r:1.08, pod:true, door:.6, varH:true, info:'Fenster und Tür'},
+  {id:'pod-big',  name:'Große Kapsel',       cat:'Kapsel',    icon:'🛰️', h:2.9,  r:1.28, pod:true, door:.7, varH:true, info:'zwei Fenster'},
+  {id:'nose',     name:'Spitze',             cat:'Kapsel',    icon:'🔺', h:1.4,  r:1.05, varH:true, info:'leichter Abschluss'},
   // Seitlich: wird nicht auf den Stapel gesetzt, sondern neben den Kern der gewählten Zeile
-  {id:'rsep',     name:'Seitlicher Trenner', cat:'Seitlich',  icon:'✂️', h:.28,  r:.34, side:true, radialSep:true},
-  {id:'stank-s',  name:'Seitentank klein',   cat:'Seitlich',  icon:'🛢️', h:.9,   r:.48, fuel:20, side:true},
-  {id:'stank-l',  name:'Seitentank groß',    cat:'Seitlich',  icon:'🛢️', h:2.4,  r:.6,  fuel:60, side:true},
-  {id:'sengine',  name:'Seitentriebwerk',    cat:'Seitlich',  icon:'🔥', h:.5,   r:.38, thrust:12, side:true},
-  {id:'snose',    name:'Seitenspitze',       cat:'Seitlich',  icon:'🔺', h:.7,   r:.5,  side:true, sideNose:true},
+  {id:'rsep',     name:'Seitlicher Trenner', cat:'Seitlich',  icon:'✂️', h:.28,  r:.34, side:true, radialSep:true, varH:true},
+  {id:'stank-s',  name:'Seitentank klein',   cat:'Seitlich',  icon:'🛢️', h:.9,   r:.48, fuel:20, side:true, varH:true},
+  {id:'stank-l',  name:'Seitentank groß',    cat:'Seitlich',  icon:'🛢️', h:2.4,  r:.6,  fuel:60, side:true, varH:true},
+  {id:'sengine',  name:'Seitentriebwerk',    cat:'Seitlich',  icon:'🔥', h:.5,   r:.38, thrust:12, side:true, varH:true},
+  {id:'snose',    name:'Seitenspitze',       cat:'Seitlich',  icon:'🔺', h:.7,   r:.5,  side:true, sideNose:true, varH:true},
 ];
 const PARTS={};for(const p of PART_LIST)PARTS[p.id]=p;
-// Breite (Durchmesser) je Teil: 1,0 = schmal, 1,4 = mittel, 1,8 = breit.
-// Tanks halten mit der Breite mehr Treibstoff (Volumen ~ Breite²), Triebwerke werden größer und stärker.
-const WIDTHS=[1,1.4,1.8];
-const LENGTHS=[1,1.5,2];
+// Maße wie bei KSP einstellbar: Breite (⌀) und Länge (↑) gelten für jedes Teil, 1 = normal.
+// Breiter = mehr Schub/Treibstoff (Volumen ~ Breite²), länger = mehr Tankvolumen.
+const W_MIN=.6, W_MAX=2, L_MIN=.5, L_MAX=3;
+const WIDTHS=[1,1.4,1.8];                  // Raster beim Klicken auf die Maße
+const LENGTHS=[1,1.25,1.5,2];
 const SYMS=[1,2,4];
 let newW=1, newL=1, newSym=2, selRow=0;
 let designStruts=[];                       // Streben: je {a:[x,y,z], b:[x,y,z]} in Raketenkoordinaten
@@ -773,13 +781,19 @@ function pushStruts(a,b,n){
     designStruts.push({a:rot(a),b:rot(b)});
   }
 }
-// Ein Bauplan-Eintrag: {id, w, l, side:[{id,n}]} – side sind seitlich angesetzte Teile (n = Symmetrie)
+// Ein Bauplan-Eintrag: {id, w, l, side:[{id,n,w,l}]} – side sind seitlich angesetzte Teile (n = Symmetrie).
+// w (Breite ⌀, 0,6…2) und l (Länge ↑, 0,5…3) sind stufenlos, 1 = Normalmaß.
+const dimW=v=>{const n=+v;return Number.isFinite(n)?Math.round(clamp(n,W_MIN,W_MAX)*100)/100:1;};
+const dimL=v=>{const n=+v;return Number.isFinite(n)?Math.round(clamp(n,L_MIN,L_MAX)*100)/100:1;};
+// Reihenfolge in einer Seitenkette: Trenner unten, dann Triebwerk, Tanks, Spitze oben
+const sideRank=q=>q.radialSep?0:(q.thrust?1:(q.sideNose?3:2));
 const entryOf=e=>{
   if(typeof e==='string')return {id:e,w:1,l:1,side:[]};
   const side=(Array.isArray(e.side)?e.side:[])
     .filter(s=>s&&PARTS[s.id]&&PARTS[s.id].side)
-    .map(s=>({id:s.id,n:SYMS.indexOf(s.n)>=0?s.n:2}));
-  return {id:e.id,w:WIDTHS.indexOf(e.w)>=0?e.w:1,l:LENGTHS.indexOf(e.l)>=0?e.l:1,side};
+    .map(s=>({id:s.id,n:SYMS.indexOf(s.n)>=0?s.n:2,w:dimW(s.w),l:dimL(s.l)}))
+    .sort((A,B)=>sideRank(PARTS[A.id])-sideRank(PARTS[B.id]));
+  return {id:e.id,w:dimW(e.w),l:dimL(e.l),side};
 };
 // Standardrakete: zwei Stufen wie bisher, nur jetzt aus Teilen gesteckt
 const DEFAULT_DESIGN=['engine-l','fins','tank-l','decoupler','engine-s','legs','tank-m','pod'];
@@ -910,17 +924,55 @@ function buildPart(id,parent,ctx){
       break;
     }
     case 'nose':{
-      add(lathe([[.001,0],[R,0],[R,.15],[R*.96,.4],[R*.86,.7],[R*.68,1.0],[R*.42,1.25],[R*.18,1.38],[.001,1.4]],36),M.hull,0,0,0);
-      add(new THREE.CylinderGeometry(R*1.01,R*1.01,.1,32),M.red,0,.09,0);
-      add(new THREE.SphereGeometry(.045,8,6),M.grey,0,1.42,0);
+      const s=h/1.4;                                            // Höhe einstellbar: Profil mitziehen
+      add(lathe([[.001,0],[R,0],[R,.15*s],[R*.96,.4*s],[R*.86,.7*s],[R*.68,1.0*s],[R*.42,1.25*s],[R*.18,1.38*s],[.001,h]],36),M.hull,0,0,0);
+      add(new THREE.CylinderGeometry(R*1.01,R*1.01,.1,32),M.red,0,h*.064,0);
+      add(new THREE.SphereGeometry(.045,8,6),M.grey,0,h+.02,0);
       break;
     }
-    // ---------- Seitlich: Strap-on-Tanks, -Triebwerke und radialer Trenner ----------
+    // ---------- Seitlich: Strap-on-Tanks, -Triebwerke und der radiale Trenner ----------
     case 'rsep':{
-      add(new THREE.CylinderGeometry(R,R,h,20),M.dark,0,h/2,0);          // Trennring
-      ringP(R+.01,.03,h*.5,M.stripe);
-      for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;add(new THREE.CylinderGeometry(.025,.025,.06,6),M.grey,Math.cos(a)*(R+.01),h*.8,Math.sin(a)*(R+.01));}
-      add(new THREE.BoxGeometry(.1,.12,.1),M.red,0,h*.5,R);              // Sprengbolzen
+      // Radialer Trenner wie im Vorbild: dunkle Montageplatte am Kern, graue Anschlüsse,
+      // gelbe Sprengkeile und Streben, die den Booster greifen.
+      // ctx: gap = Abstand Boosterachse ↔ Kernwand, chainR = Radius der Boosterkette.
+      const gap=(ctx&&ctx.gap)||R*1.9, chR=(ctx&&ctx.chainR)||R, sw=(ctx&&ctx.sw)||1;
+      const ph=Math.max(1.05,h*3.6);                        // Platte ist höher als das Trennstück
+      const pw=Math.max(.5,chR*1.5*sw);                     // Breite quer zur Achse
+      const px=-gap+.04, cy=h*.5+ph*.35;                    // Platte an der Kernwand, über dem Trennring
+      const rod=(a,b,rad,m)=>{const d=b.clone().sub(a),L=d.length();if(L<.03)return null;
+        const o=new THREE.Mesh(new THREE.CylinderGeometry(rad,rad,L,6),m);
+        o.position.copy(a).add(b).multiplyScalar(.5);
+        o.quaternion.setFromUnitVectors(UP,d.clone().normalize());
+        o.castShadow=true;parent.add(o);return o;};
+      add(new THREE.BoxGeometry(.17,ph,pw),M.dark,px,cy,0);                     // Montageplatte
+      add(new THREE.BoxGeometry(.05,ph*.84,pw*.78),M.black,px+.09,cy,0);        // eingelassene Front
+      // Sprengschnur: gelbe Keile in der Platte
+      const ws=new THREE.Shape();ws.moveTo(0,0);ws.lineTo(.15,-.06);ws.lineTo(0,-.15);ws.lineTo(0,0);
+      const wg=new THREE.ExtrudeGeometry(ws,{depth:.04,bevelEnabled:false});
+      for(const k of [-1,1]){
+        const wm=new THREE.Mesh(wg,M.stripe);
+        wm.rotation.y=Math.PI/2;wm.position.set(px+.11,cy+k*ph*.26,0);wm.castShadow=true;parent.add(wm);
+      }
+      // graue Anschlüsse (runde Ösen) und Klemmblöcke an den Seiten – die sieht man von außen
+      for(const k of [-1,1]){
+        const o=add(new THREE.CylinderGeometry(.085,.085,.05,14),M.grey,px+.12,cy+k*ph*.26,pw*.22);
+        o.rotation.z=Math.PI/2;
+        add(new THREE.BoxGeometry(.2,.28,.22),M.grey,px,cy+k*ph*.4,pw*.5);      // Klemme am Booster
+        add(new THREE.BoxGeometry(.19,.07,.17),M.stripe,px,cy+k*ph*.4+.17,pw*.5); // gelbe Markierung
+        add(new THREE.BoxGeometry(.14,ph*.55,.025),M.stripe,px,cy-k*ph*.1,k*pw*.5); // Sprengschnur außen
+        add(new THREE.CylinderGeometry(.045,.045,.06,10),M.grey,px+.1,cy+k*ph*.05,-pw*.3).rotation.z=Math.PI/2;
+      }
+      ringP(chR*1.02,.03,h*.5,M.dark,28);                                      // Trennring am Booster
+      // Streben von der Platte zum Booster (wie die Stangen im Vorbild)
+      for(const sy of [-1,1]){
+        for(const sz of [-1,1]){
+          const a=new V(px+.06,cy+sy*ph*.36,sz*pw*.34);
+          const b=new V(-chR*.62,cy+sy*ph*.13,sz*chR*.55);
+          rod(a,b,.024,M.dark);
+          add(new THREE.BoxGeometry(.12,.15,.13),M.grey,b.x,cy+sy*ph*.13,b.z);   // Endstück am Tank
+        }
+      }
+      rod(new V(px+.06,cy-ph*.5,0),new V(-chR*.66,cy-ph*.58,0),.024,M.dark);
       break;
     }
     case 'stank-s': case 'stank-l':{
@@ -940,10 +992,11 @@ function buildPart(id,parent,ctx){
     }
     case 'snose':{
       // Spitze für den Seitenstapel: passt auf Seitentank und Seitentriebwerk (Ringen unten)
-      add(lathe([[.001,0],[R*.98,0],[R*.98,.07],[R,.16],[R*.9,.3],[R*.74,.42],[R*.52,.54],[R*.28,.63],[.001,.7]],30),M.hull,0,0,0);
-      add(new THREE.CylinderGeometry(R*1.01,R*1.01,.05,24),M.grey,0,.03,0);         // Anschlussring
-      add(new THREE.CylinderGeometry(R*.9,R*.9,.03,24),M.red,0,.14,0);              // roter Ring
-      add(new THREE.SphereGeometry(.04,8,6),M.grey,0,.72,0);                        // Antennenspitze
+      const s=h/.7;                                             // Höhe einstellbar
+      add(lathe([[.001,0],[R*.98,0],[R*.98,.07*s],[R,.16*s],[R*.9,.3*s],[R*.74,.42*s],[R*.52,.54*s],[R*.28,.63*s],[.001,h]],30),M.hull,0,0,0);
+      add(new THREE.CylinderGeometry(R*1.01,R*1.01,.05,24),M.grey,0,h*.043,0);   // Anschlussring
+      add(new THREE.CylinderGeometry(R*.9,R*.9,.03,24),M.red,0,h*.2,0);           // roter Ring
+      add(new THREE.SphereGeometry(.04,8,6),M.grey,0,h+.02,0);                    // Antennenspitze
       break;
     }
   }
@@ -957,33 +1010,33 @@ function buildStack(list){
   const newSec=()=>{sec={group:new THREE.Group(),y0:y,h:0,thrust:0,fuelBase:0,fuelMax:0,fuel:0,flames:[],legs:null,side:[]};sec.group.position.y=y;g.add(sec.group);sections.push(sec);};
   for(let di=0;di<list.length;di++){
     const raw=list[di],e=entryOf(raw),p=PARTS[e.id];if(!p)continue;
-    const w=p.noWidth?1:e.w;
-    const l=p.lenScale?e.l:1;
-    const growY=p.thrust?1+(w-1)*.35:1;        // breitere Triebwerke werden auch etwas größer
-    const hEff=p.h*growY*l;                    // Länge steckt in der Geometrie, nicht im Maßstab
+    const w=e.w, l=e.l;
+    const growY=(p.thrust&&!p.varH)?1+(w-1)*.35:1;   // breitere Düsen werden etwas größer
+    const hEff=p.h*growY*l;                    // Höhe im Stapel: steckt in der Geometrie oder im Maßstab
     if(!sec)newSec();
     const pg=new THREE.Group();
     pg.position.y=y-sec.y0;
-    pg.scale.set(w,growY,w);
+    pg.scale.set(w,p.varH?1:growY*l,w);        // varH-Teile wachsen im Körper, alle anderen über den Maßstab
     pg.userData.di=di;                         // welches Teil des Bauplans steckt hier drin (für die Maus)
     sec.group.add(pg);
     spans[di]={y0:y,y1:y+hEff,r:p.r*w,coreR:p.r*w,h:hEff};
-    const res=buildPart(e.id,pg,{hEff})||{};
+    const res=buildPart(e.id,pg,{hEff:p.varH?hEff:p.h})||{};
     if(p.thrust)sec.thrust+=Math.round(p.thrust*w*w);      // größere Düse = mehr Schub
     if(res.flame)sec.flames.push(res.flame);
     if(p.fuel)sec.fuelBase+=Math.round(p.fuel*w*w*l);      // breiter und länger = mehr Treibstoff
     if(res.legs)sec.legs=res.legs;
     if(p.pod)door=y+p.door;
     foot=Math.max(foot,(p.foot||p.r+.5)*w);
-    // Seitliche Teile (Strap-on): Kette neben dem Kern – Trenner unten, dann Triebwerke, dann Tanks
+    // Seitliche Teile (Strap-on): eine gemeinsame Achse neben dem Kern – Trenner unten, Spitze oben
     const coreR=p.r*w;
-    const sideParts=(e.side||[]).map(sd=>({sd,sp:PARTS[sd.id]})).filter(o=>o.sp);
+    const sideParts=(e.side||[]).map((sd,si)=>({sd,si,sp:PARTS[sd.id]})).filter(o=>o.sp);
     if(sideParts.length){
-      const rank=o=>o.sp.radialSep?0:(o.sp.thrust?1:(o.sp.sideNose?3:2));   // Trenner unten, Spitze oben
-      sideParts.sort((A,B)=>rank(A)-rank(B));
+      const chainR=Math.max(...sideParts.map(o=>o.sp.r*o.sd.w));   // dickstes Teil bestimmt die Achse
+      const hasSep=sideParts.some(o=>!!o.sp.radialSep);
+      const gap=chainR+(hasSep?.2:.07), off=coreR+gap;            // mit Trenner mehr Luft für Platte und Streben
       const n=sideParts.reduce((m,o)=>Math.max(m,o.sd.n||2),1);
       const base=n===1?0:Math.PI/4;
-      const info={thrust:0,fuelBase:0,fuelMax:0,flames:[],groups:[],sep:sideParts.some(o=>!!o.sp.radialSep),dropped:false};
+      const info={thrust:0,fuelBase:0,fuelMax:0,flames:[],groups:[],sep:hasSep,dropped:false};
       for(let k=0;k<n;k++){
         const holder=new THREE.Group();
         holder.position.y=y-sec.y0;
@@ -991,15 +1044,18 @@ function buildStack(list){
         holder.userData.di=di;                  // Treffer am Booster gehört zur Zeile di
         sec.group.add(holder);info.groups.push(holder);
         let sy=0;
-        for(const {sd,sp} of sideParts){
-          const off=coreR+sp.r+.06;                 // Abstand der Seitenachse vom Kern
+        for(const {sd,si,sp} of sideParts){
+          const sw=sd.w, sl=sd.l, sh=sp.h*sl;
           const bp=new THREE.Group();bp.position.set(off,sy,0);holder.add(bp);
-          const r2=buildPart(sd.id,bp)||{};
-          if(sp.thrust){const t=Math.round(sp.thrust);sec.thrust+=t;info.thrust+=t;}
-          if(sp.fuel){const f=Math.round(sp.fuel);sec.fuelBase+=f;info.fuelBase+=f;}
+          bp.userData.di=di;bp.userData.si=si;  // seitliches Teil: Zeile + Platz in der Kette (für die Maus)
+          const r2=(sp.radialSep
+            ?buildPart(sd.id,bp,{hEff:sh,gap,chainR,sw})     // Platte braucht den Abstand zum Kern
+            :(bp.scale.set(sw,1,sw),buildPart(sd.id,bp,{hEff:sh})))||{};
+          if(sp.thrust){const t=Math.round(sp.thrust*sw*sw);sec.thrust+=t;info.thrust+=t;}
+          if(sp.fuel){const f=Math.round(sp.fuel*sw*sw*sl);sec.fuelBase+=f;info.fuelBase+=f;}
           if(r2.flame){sec.flames.push(r2.flame);info.flames.push(r2.flame);}
-          foot=Math.max(foot,off+sp.r);
-          sy+=sp.h;
+          foot=Math.max(foot,off+sp.r*sw);
+          sy+=sh;
         }
       }
       sec.side.push(info);
@@ -3040,9 +3096,11 @@ function waveFlags(now){
 // ---------- Montagehalle (VAB) ----------
 // Wie in KSP: links die Teile, in der Mitte die Rakete als 3D-Vorschau, rechts der Stapel.
 // Taste B öffnet und schließt die Halle, „Fertig“ setzt die Rakete auf den Startplatz.
-let vabOpen=false, vabYaw=.7, vabPitch=.18, vabDrag=false, vabPX=0, vabPY=0, vabH=9.1, paletteBuilt=false;
-// Teil in der Hand (KSP-Stil): wird in der Vorschau geführt und per Klick angesetzt
-let heldId=null, heldDims=null, heldTargetInfo=null, heldGhost=null, heldMark=null, vabSpans=[];
+let vabOpen=false, vabYaw=.7, vabPitch=.18, vabZoom=1, vabDrag=false, vabPX=0, vabPY=0, vabH=9.1, paletteBuilt=false;
+// Teil in der Hand (KSP-Stil): wird in der Vorschau geführt und per Klick angesetzt.
+// moveOrigin merkt sich, wo ein verschobenes Teil herkam (für Esc), pickPending den Klick zum Auswählen.
+let heldId=null, heldDims=null, heldSideN=2, heldTargetInfo=null, heldGhost=null, heldMark=null, vabSpans=[];
+let moveOrigin=null, pickPending=null;
 const vabEl=document.getElementById('vab'), vabStackEl=document.getElementById('vabStack'),
   vabPaletteEl=document.getElementById('vabPalette'), vabStatsEl=document.getElementById('vabStats'),
   vabWarnEl=document.getElementById('vabWarn'), vabLaunchBtn=document.getElementById('vabLaunch'),
@@ -3068,32 +3126,40 @@ try{
 let vabModel=null;
 const vabTarget=new V();
 
-// Leisten für Breite, Länge und das Streben-Werkzeug: gelten für die Teile, die man als Nächstes anklickt
+// Leisten für Breite, Länge und Symmetrie: gelten für die Teile, die man als Nächstes anfasst.
+// Die Regler werden einmal gebaut und danach nur nachgezogen (sonst bricht das Ziehen ab).
+let barW=null, barL=null, sizeBarsBuilt=false;
 function buildWidthBar(){
-  vabWidthEl.innerHTML='<span>Breite</span>';
-  for(const w of WIDTHS){
-    const b=document.createElement('button');b.type='button';
-    b.textContent='⌀ '+fmtW(w);
-    if(w===newW)b.className='on';
-    b.addEventListener('click',()=>{newW=w;buildPalette(true);});
-    vabWidthEl.appendChild(b);
+  if(!sizeBarsBuilt){
+    sizeBarsBuilt=true;
+    const mk=(el,label,min,max,val,isW)=>{
+      el.innerHTML='<span>'+label+'</span>';
+      const r=document.createElement('input');r.type='range';r.className='vabSlider';
+      r.min=min;r.max=max;r.step=.1;r.value=val;
+      const out=document.createElement('b');out.textContent=fmtW(+val);
+      r.addEventListener('input',()=>{
+        const v=Math.round(+r.value*100)/100;
+        out.textContent=fmtW(v);
+        if(isW)newW=v;else newL=v;
+        buildPalette(true);                     // Palette zeigt die neuen Maße
+      });
+      el.appendChild(r);el.appendChild(out);
+      return {r,out};
+    };
+    barW=mk(vabWidthEl,'Breite',W_MIN,W_MAX,newW,true);
+    barL=mk(vabLenEl,'Länge',L_MIN,L_MAX,newL,false);
+    vabSymEl.innerHTML='<span>Seiten</span>';
+    for(const n of SYMS){
+      const b=document.createElement('button');b.type='button';
+      b.textContent=n+'×';
+      if(n===newSym)b.className='on';
+      b.addEventListener('click',()=>{newSym=n;buildPalette(true);});
+      vabSymEl.appendChild(b);
+    }
   }
-  vabLenEl.innerHTML='<span>Länge</span>';
-  for(const l of LENGTHS){
-    const b=document.createElement('button');b.type='button';
-    b.textContent='↑ '+fmtW(l);
-    if(l===newL)b.className='on';
-    b.addEventListener('click',()=>{newL=l;buildPalette(true);});
-    vabLenEl.appendChild(b);
-  }
-  vabSymEl.innerHTML='<span>Seiten</span>';
-  for(const n of SYMS){
-    const b=document.createElement('button');b.type='button';
-    b.textContent=n+'×';
-    if(n===newSym)b.className='on';
-    b.addEventListener('click',()=>{newSym=n;buildPalette(true);});
-    vabSymEl.appendChild(b);
-  }
+  barW.r.value=newW;barW.out.textContent=fmtW(newW);
+  barL.r.value=newL;barL.out.textContent=fmtW(newL);
+  [...vabSymEl.querySelectorAll('button')].forEach(b=>{b.className=(parseInt(b.textContent)===newSym)?'on':'';});
 }
 function clearPalette(){
   while(vabPaletteEl.lastChild&&vabPaletteEl.lastChild!==vabSymEl)vabPaletteEl.removeChild(vabPaletteEl.lastChild);
@@ -3111,13 +3177,13 @@ function buildPalette(force){
       let stat,extra='';
       if(p.side){
         stat=p.thrust?('Schub '+p.thrust+' · seitlich'):p.fuel?('Treibstoff '+p.fuel+' s · seitlich'):
-          p.sideNose?'Abschluss oben · seitlich':'seitlich';
-        extra=' · '+newSym+'×';
+          p.radialSep?'Kette mit Trenner · seitlich':p.sideNose?'Abschluss oben · seitlich':'seitlich';
+        extra=' · '+newSym+'× · ⌀ '+fmtW(newW)+' · ↑ '+fmtW(newL);
       }else{
-        const w=p.noWidth?1:newW,k=w*w,l=p.lenScale?newL:1;
+        const k=newW*newW,l=newL;
         stat=p.thrust?('Schub '+Math.round(p.thrust*k)):p.fuel?('Treibstoff '+Math.round(p.fuel*k*l)+' s'):
           p.decouple?'beginnt eine Stufe':p.pod?(p.info||'Kapsel'):p.fins?'stabilisiert':'klappen aus';
-        extra=(p.noWidth?'':' · ⌀ '+fmtW(w))+(p.lenScale?' · ↑ '+fmtW(l):'');
+        extra=' · ⌀ '+fmtW(newW)+' · ↑ '+fmtW(newL);
       }
       const b=document.createElement('button');b.className='vabPart'+(heldId===p.id?' on':'');b.type='button';
       b.innerHTML=`<span class="ic">${p.icon}</span><span><b>${p.name}</b><small>${stat}${extra}</small></span>`;
@@ -3144,7 +3210,38 @@ function vabWarnings(st){
   if(!first.fuelBase)w.push('Der unterste Abschnitt braucht einen Tank.');
   return w.join(' ');
 }
-function vabRefresh(){
+// Maß-Chip in einer Zeile: ziehen = stufenlos, kurz klicken = nächstes Raster (wie die Schieber in KSP)
+function sizeChip(kind,val,apply,presets){
+  const btn=document.createElement('button');btn.type='button';btn.className='w';
+  const label=v=>kind==='w'?('⌀ '+fmtW(v)):('↑ '+fmtW(v));
+  btn.textContent=label(val);
+  btn.title=(kind==='w'?'Breite':'Länge')+': ziehen (stufenlos) oder klicken (Raster)';
+  const min=kind==='w'?W_MIN:L_MIN, max=kind==='w'?W_MAX:L_MAX;
+  let cur=val,down=false,x0=0,v0=val,moved=false;
+  btn.addEventListener('pointerdown',ev=>{
+    ev.preventDefault();ev.stopPropagation();
+    down=true;x0=ev.clientX;v0=cur;moved=false;
+    if(btn.setPointerCapture)btn.setPointerCapture(ev.pointerId);
+  });
+  btn.addEventListener('pointermove',ev=>{
+    if(!down)return;
+    const dx=ev.clientX-x0;
+    if(Math.abs(dx)>3)moved=true;
+    if(!moved)return;
+    const nv=Math.round(clamp(v0+dx*.0125,min,max)*20)/20;      // ein Schritt (0,05) je 4 px
+    if(nv!==cur){cur=nv;btn.textContent=label(nv);apply(nv,true);}
+  });
+  const end=()=>{
+    if(!down)return;down=false;
+    if(!moved){cur=presets[(presets.indexOf(cur)+1)%presets.length];btn.textContent=label(cur);}
+    apply(cur,false);
+  };
+  btn.addEventListener('pointerup',end);
+  btn.addEventListener('pointercancel',()=>{down=false;});
+  return btn;
+}
+// Vorschau und Kennzahlen neu bauen, ohne die Liste anzufassen – für das stufenlose Ziehen an den Maßen
+function vabLiveRefresh(){
   const st=buildStack(design);
   if(vabModel){vabScene.remove(vabModel);disposeGroup(vabModel);}
   vabModel=st.g;vabScene.add(vabModel);vabH=st.height;
@@ -3152,40 +3249,61 @@ function vabRefresh(){
   if(heldGhost)heldGhost.visible=false;                        // Geist zeigt sich beim nächsten Mausschritt neu
   if(heldMark)heldMark.visible=false;
   for(const s of st.sections)if(s.legs)s.legs.visible=true;   // in der Vorschau sind die Beine schon ausgeklappt
+  const n=st.sections.length;
+  vabStatsEl.innerHTML=`Höhe <b>${st.height.toFixed(1)}</b> · Schub <b>${st.thrust}</b> · Treibstoff <b>${Math.round(st.fuel)} s</b> · <b>${n}</b> Stufe${n===1?'':'n'}`+
+    (designStruts.length?` · 🔗 <b>${designStruts.length}</b>`:'')+
+    (strutMode?'<br>🔗 <b>Strebe:</b> zwei Punkte an der Rakete anklicken':'')+
+    (heldId?`<br>🔧 <b>${PARTS[heldId].name}</b> ${moveOrigin?'wird verschoben':'in der Hand'} – Klick in die Vorschau setzt es, <b>Esc</b> legt zurück`:'');
+  const warn=vabWarnings(st);
+  vabWarnEl.textContent=warn;
+  vabLaunchBtn.disabled=!!warn;
+  return st;
+}
+function vabRefresh(){
+  const st=vabLiveRefresh();
   vabStackEl.innerHTML='';
   if(!design.length)vabStackEl.innerHTML='<div class="vabEmpty">Noch keine Teile. Links ein Teil anklicken und an die Rakete klicken.</div>';
   for(let i=design.length-1;i>=0;i--){
     const e=entryOf(design[i]),p=PARTS[e.id];
     const row=document.createElement('div');
     row.className='vabRow'+(p.decouple?' cut':'')+(i===selRow?' sel':'');
-    const wBtn=p.noWidth?'':`<button class="w" type="button" title="Breite ändern">⌀ ${fmtW(e.w)}</button>`;
-    const lBtn=p.lenScale?`<button class="w" type="button" title="Länge ändern">↑ ${fmtW(e.l)}</button>`:'';
     const sepSide=e.side.some(s2=>PARTS[s2.id]&&PARTS[s2.id].radialSep);
     const sepTag=sepSide?'<span class="stag" title="Seitenbooster sind eine eigene Stufe">✂️</span>':'';
-    row.innerHTML=`<span class="ic">${p.icon}</span><b>${p.name}</b>${sepTag}${wBtn}${lBtn}<button class="x" type="button" title="entfernen">✕</button>`;
+    row.innerHTML=`<span class="ic">${p.icon}</span><b>${p.name}</b>${sepTag}`;
+    row.appendChild(sizeChip('w',e.w,(v,live)=>{                     // Breite ⌀
+      const en=entryOf(design[i]);en.w=v;design[i]=en;
+      if(live)vabLiveRefresh();else vabRefresh();
+    },WIDTHS));
+    row.appendChild(sizeChip('l',e.l,(v,live)=>{                     // Länge ↑
+      const en=entryOf(design[i]);en.l=v;design[i]=en;
+      if(live)vabLiveRefresh();else vabRefresh();
+    },LENGTHS));
+    const xb=document.createElement('button');xb.type='button';xb.className='x';xb.title='entfernen';xb.textContent='✕';
+    row.appendChild(xb);
     row.addEventListener('click',ev=>{if(ev.target.closest('button')||justDragged)return;selRow=i;vabRefresh();});
     row.addEventListener('pointerdown',ev=>{if(ev.target.closest('button'))return;vabDragStart('row',i,null,ev);});
-    row.querySelector('.x').addEventListener('click',()=>{
+    xb.addEventListener('click',()=>{
       design.splice(i,1);selRow=clamp(selRow,0,Math.max(0,design.length-1));vabRefresh();
-    });
-    const btns=row.querySelectorAll('.w');
-    if(btns[0])btns[0].addEventListener('click',()=>{
-      const nw=WIDTHS[(WIDTHS.indexOf(e.w)+1)%WIDTHS.length];
-      design[i]={id:e.id,w:nw,l:e.l,side:e.side};vabRefresh();
-    });
-    if(btns[1])btns[1].addEventListener('click',()=>{
-      const nl=LENGTHS[(LENGTHS.indexOf(e.l)+1)%LENGTHS.length];
-      design[i]={id:e.id,w:e.w,l:nl,side:e.side};vabRefresh();
     });
     vabStackEl.appendChild(row);
     // seitlich angesetzte Teile als Unterzeilen (also die Booster neben dieser Zeile)
     e.side.forEach((sd,si)=>{
       const sp=PARTS[sd.id];if(!sp)return;
       const sub=document.createElement('div');sub.className='vabSub';
-      sub.innerHTML=`<span>⤷</span><span class="ic">${sp.icon}</span><b>${sp.name}</b><small>${sd.n}×</small><button class="x" type="button" title="entfernen">✕</button>`;
-      sub.querySelector('.x').addEventListener('click',()=>{
+      sub.innerHTML=`<span>⤷</span><span class="ic">${sp.icon}</span><b>${sp.name}</b><small>${sd.n}×</small>`;
+      sub.appendChild(sizeChip('w',sd.w,(v,live)=>{
+        const en=entryOf(design[i]);en.side[si].w=v;design[i]=en;
+        if(live)vabLiveRefresh();else vabRefresh();
+      },WIDTHS));
+      sub.appendChild(sizeChip('l',sd.l,(v,live)=>{
+        const en=entryOf(design[i]);en.side[si].l=v;design[i]=en;
+        if(live)vabLiveRefresh();else vabRefresh();
+      },LENGTHS));
+      const sx=document.createElement('button');sx.type='button';sx.className='x';sx.title='entfernen';sx.textContent='✕';
+      sx.addEventListener('click',()=>{
         const en=entryOf(design[i]);en.side.splice(si,1);design[i]=en;vabRefresh();
       });
+      sub.appendChild(sx);
       vabStackEl.appendChild(sub);
     });
   }
@@ -3194,14 +3312,7 @@ function vabRefresh(){
     const mk=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),new THREE.MeshBasicMaterial({color:0xffd84a}));
     mk.position.fromArray(strutA);vabModel.add(mk);
   }
-  const n=st.sections.length;
-  vabStatsEl.innerHTML=`Höhe <b>${st.height.toFixed(1)}</b> · Schub <b>${st.thrust}</b> · Treibstoff <b>${Math.round(st.fuel)} s</b> · <b>${n}</b> Stufe${n===1?'':'n'}`+
-    (designStruts.length?` · 🔗 <b>${designStruts.length}</b>`:'')+
-    (strutMode?'<br>🔗 <b>Strebe:</b> zwei Punkte an der Rakete anklicken':'')+
-    (heldId?`<br>🔧 <b>${PARTS[heldId].name}</b> in der Hand – an die Rakete klicken (Ziehen dreht, <b>Esc</b> legt zurück)`:'');
-  const warn=vabWarnings(st);
-  vabWarnEl.textContent=warn;
-  vabLaunchBtn.disabled=!!warn;
+  return st;
 }
 // ---------- Teile frei verschieben (Ziehen wie in KSP) ----------
 // Palette-Teil in den Stapel ziehen = an dieser Stelle einsetzen. Seitliche Teile hängen sich dabei an die
@@ -3255,11 +3366,11 @@ function vabDragOff(){
         if(p&&p.side){
           if(design.length){
             const i=clamp(dragTarget-1,0,design.length-1),en=entryOf(design[i]);
-            en.side.push({id:dragPartId,n:newSym});design[i]=en;selRow=i;
+            en.side.push({id:dragPartId,n:newSym,w:newW,l:newL});design[i]=en;selRow=i;
           }
         }else if(p){
           design.splice(clamp(dragTarget,0,design.length),0,
-            {id:dragPartId,w:p.noWidth?1:newW,l:p.lenScale?newL:1});
+            {id:dragPartId,w:newW,l:newL});
         }
       }
       vabRefresh();
@@ -3284,39 +3395,72 @@ function addPart(id){
   if(p.side){
     if(!design.length){vabWarnEl.textContent='Erst ein Teil für den Kern bauen, dann seitliche Teile.';return;}
     const i=clamp(selRow,0,design.length-1),en=entryOf(design[i]);
-    en.side.push({id,n:newSym});design[i]=en;selRow=i;
-  }else design.push({id,w:p.noWidth?1:newW,l:p.lenScale?newL:1});
+    en.side.push({id,n:newSym,w:newW,l:newL});design[i]=en;selRow=i;
+  }else design.push({id,w:newW,l:newL});
   vabRefresh();
 }
 // ---------- Teile in die Hand nehmen (wie in KSP) ----------
 // Klick in der Palette nimmt das Teil auf: es hängt halb durchsichtig am Mauszeiger, rastet an der Rakete
 // ein (grüner Ring zeigt die Stelle) und wird erst durch einen Klick in die Vorschau wirklich angesetzt.
 // Ziehen dreht weiter die Rakete, Esc oder Rechtsklick legt das Teil zurück.
-function partDims(id){
-  const p=PARTS[id],w=p.noWidth?1:newW,l=p.lenScale?newL:1,growY=p.thrust?1+(w-1)*.35:1;
-  return {p,w,l,growY,hEff:p.h*growY*l};
+function partDims(id,w,l){
+  const p=PARTS[id];
+  w=w==null?dimW(newW):dimW(w);l=l==null?dimL(newL):dimL(l);
+  const growY=(p.thrust&&!p.varH)?1+(w-1)*.35:1;
+  const scaleY=p.varH?growY:growY*l;                 // varH-Teile stecken die Länge in die Geometrie
+  return {p,w,l,growY,scaleY,hEff:p.h*growY*l};
 }
-function holdPart(id){
-  const p=PARTS[id];if(!p)return;
-  if(heldId===id){clearHold();return;}                 // nochmal geklickt = zurücklegen
-  if(p.side&&!design.length){
-    vabWarnEl.textContent='Erst ein Teil für den Kern bauen, dann seitliche Teile.';vabRefresh();return;
-  }
+// Geist in die Hand nehmen, ohne die Oberfläche anzufassen
+function startHold(id,w,l,sideN){
+  const d=partDims(id,w,l);
   clearHold(false);
-  strutMode=false;strutA=null;
-  heldId=id;heldDims=partDims(id);
+  heldId=id;heldDims=d;heldSideN=sideN==null?newSym:sideN;
   heldGhost=new THREE.Group();
-  buildPart(id,heldGhost,{hEff:heldDims.hEff});
+  buildPart(id,heldGhost,{hEff:d.p.varH?d.hEff:d.p.h});
   heldGhost.traverse(o=>{                              // halb durchsichtig: noch nicht festgebaut
     if(o.isMesh){
       o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.7;
       o.castShadow=false;o.receiveShadow=false;
     }
   });
+  heldGhost.scale.set(d.w,d.scaleY,d.w);
   heldGhost.visible=false;
   vabScene.add(heldGhost);
   vabView.style.cursor='crosshair';
   vabWarnEl.textContent='';
+  return d;
+}
+// Ein gebautes Teil aus der Vorschau aufnehmen (Ziehen): es verschwindet aus dem Bauplan,
+// damit die Vorschau schon zeigt, wie die Rakete ohne das Teil aussieht.
+function beginMove(hit){
+  if(!hit||design[hit.di]===undefined)return false;
+  const en=entryOf(design[hit.di]);
+  let id,w,l,origin;
+  if(hit.si!==undefined&&en.side[hit.si]){
+    const sd=en.side[hit.si];
+    id=sd.id;w=sd.w;l=sd.l;
+    origin={kind:'side',di:hit.di,si:hit.si,item:{id:sd.id,n:sd.n,w:sd.w,l:sd.l}};
+    en.side.splice(hit.si,1);design[hit.di]=en;
+  }else{
+    id=en.id;w=en.w;l=en.l;
+    origin={kind:'stack',idx:hit.di,entry:en};         // samt Seitenboostern
+    design.splice(hit.di,1);
+  }
+  selRow=clamp(selRow,0,Math.max(0,design.length-1));
+  startHold(id,w,l,origin.kind==='side'?origin.item.n:newSym);
+  moveOrigin=origin;
+  strutMode=false;strutA=null;
+  vabRefresh();
+  return true;
+}
+function holdPart(id){
+  const p=PARTS[id];if(!p)return;
+  if(heldId===id&&!moveOrigin){clearHold();return;}    // nochmal geklickt = zurücklegen
+  if(p.side&&!design.length){
+    vabWarnEl.textContent='Erst ein Teil für den Kern bauen, dann seitliche Teile.';vabRefresh();return;
+  }
+  strutMode=false;strutA=null;
+  startHold(id,null,null,newSym);
   buildPalette(true);vabRefresh();
 }
 function clearHold(rerender){
@@ -3327,7 +3471,12 @@ function clearHold(rerender){
   }
   if(heldMark){vabScene.remove(heldMark);heldMark.geometry.dispose();heldMark.material.dispose();heldMark=null;}
   heldTargetInfo=null;
-  if(heldId){heldId=null;heldDims=null;vabView.style.cursor='';}
+  if(moveOrigin){                                     // Verschieben abgebrochen: Teil zurück an seinen Platz
+    const mo=moveOrigin;moveOrigin=null;
+    if(mo.kind==='side'&&design[mo.di]){const en=entryOf(design[mo.di]);en.side.splice(mo.si,0,mo.item);design[mo.di]=en;}
+    else if(mo.kind==='stack')design.splice(clamp(mo.idx,0,design.length),0,mo.entry);
+  }
+  if(heldId){heldId=null;heldDims=null;heldSideN=newSym;vabView.style.cursor='';}
   if(rerender!==false&&vabOpen){buildPalette(true);vabRefresh();}
 }
 // Was liegt unter dem Mauszeiger? Liefert den Bauplan-Index des getroffenen Teils (auch bei Boostern)
@@ -3343,43 +3492,46 @@ function vabPickAt(clientX,clientY){
   vabRayAt(clientX,clientY);
   const hits=vabRay.intersectObject(vabModel,true);
   for(const h of hits){
-    let o=h.object,di,vis=true;
+    let o=h.object,di,si,vis=true;
     while(o){
       if(o.visible===false)vis=false;                 // unsichtbare Flammen nicht anklickbar
       if(di===undefined&&o.userData&&o.userData.di!==undefined)di=o.userData.di;
+      if(si===undefined&&o.userData&&o.userData.si!==undefined)si=o.userData.si;   // seitliches Teil
       o=o.parent;
     }
     if(!vis||di===undefined)continue;
-    return {di,point:vabModel.worldToLocal(h.point.clone())};
+    return {di,si,point:vabModel.worldToLocal(h.point.clone())};
   }
   return null;
 }
-// Wo landet ein seitliches Teil an der Zeile di? (gleiche Sortierung wie in buildStack)
-function sideGeom(di,addId){
-  const e=entryOf(design[di]),p=PARTS[e.id],w=p.noWidth?1:e.w;
-  const rank=q=>q.radialSep?0:(q.thrust?1:(q.sideNose?3:2));
-  const entries=(e.side||[]).map(sd=>({q:PARTS[sd.id],n:sd.n||2})).filter(o=>o.q);
+// Wo landet ein seitliches Teil an der Zeile di? (gleiche Sortierung und Achse wie in buildStack)
+function sideGeom(di,addId,addW,addL){
+  const e=entryOf(design[di]),p=PARTS[e.id];
+  const entries=(e.side||[]).map(sd=>({q:PARTS[sd.id],n:sd.n||2,w:sd.w,l:sd.l})).filter(o=>o.q);
   const N=Math.max(newSym,...entries.map(o=>o.n));
-  const rn=rank(PARTS[addId]);
+  const rn=sideRank(PARTS[addId]);
   let sy=0;
-  for(const o of entries)if(rank(o.q)<=rn)sy+=o.q.h;
-  const off=p.r*w+PARTS[addId].r+.06,ang=N===1?0:Math.PI/4;
+  for(const o of entries)if(sideRank(o.q)<=rn)sy+=o.q.h*o.l;
+  const addR=PARTS[addId].r*(addW==null?dimW(newW):dimW(addW));
+  const chainR=Math.max(addR,...entries.map(o=>o.q.r*o.w));       // dickstes Teil bestimmt die Achse
+  const hasSep=PARTS[addId].radialSep||entries.some(o=>o.q.radialSep);
+  const off=p.r*e.w+chainR+(hasSep?.2:.07),ang=N===1?0:Math.PI/4;
   return {off,sy,ang,N};
 }
 // Ziel unter dem Mauszeiger bestimmen und den Geist dorthin stellen
 function updateHold(clientX,clientY){
   if(!heldId||!heldGhost)return;
-  const p=PARTS[heldId],hit=design.length?vabPickAt(clientX,clientY):null;
+  const p=PARTS[heldId],d=heldDims,hit=design.length?vabPickAt(clientX,clientY):null;
   let t=null;
   if(!design.length&&!p.side)t={kind:'stack',idx:0,y:0,di:-1};
   else if(hit&&vabSpans[hit.di]){
     const sp=vabSpans[hit.di];
     if(p.side){
-      const sg=sideGeom(hit.di,heldId);
+      const sg=sideGeom(hit.di,heldId,d.w,d.l);
       t={kind:'side',di:hit.di,y:sp.y0+sg.sy,gx:Math.cos(sg.ang)*sg.off,gz:-Math.sin(sg.ang)*sg.off,gang:sg.ang};
     }else{
       const above=hit.point.y>=(sp.y0+sp.y1)*.5;      // obere Hälfte = darüber ansetzen, untere = darunter
-      t={kind:'stack',idx:above?hit.di+1:hit.di,y:above?sp.y1:sp.y0-heldDims.hEff,di:hit.di};
+      t={kind:'stack',idx:above?hit.di+1:hit.di,y:above?sp.y1:sp.y0-d.hEff,di:hit.di};
     }
   }
   heldTargetInfo=t;
@@ -3389,15 +3541,15 @@ function updateHold(clientX,clientY){
     const dist=vabCam.position.distanceTo(vabTarget);
     heldGhost.position.copy(ray.origin).addScaledVector(ray.direction,dist);
     heldGhost.rotation.y=0;
-    heldGhost.scale.set(heldDims.w,heldDims.growY,heldDims.w);
+    heldGhost.scale.set(d.w,d.scaleY,d.w);
     heldGhost.visible=true;
     return;
   }
+  heldGhost.scale.set(d.w,d.scaleY,d.w);
   if(t.kind==='side'){
-    heldGhost.position.set(t.gx,t.y,t.gz);heldGhost.rotation.y=t.gang;heldGhost.scale.set(1,1,1);
+    heldGhost.position.set(t.gx,t.y,t.gz);heldGhost.rotation.y=t.gang;
   }else{
     heldGhost.position.set(0,t.y,0);heldGhost.rotation.y=0;
-    heldGhost.scale.set(heldDims.w,heldDims.growY,heldDims.w);
   }
   heldGhost.visible=true;
   if(!heldMark){
@@ -3408,7 +3560,7 @@ function updateHold(clientX,clientY){
   }
   heldMark.visible=true;
   heldMark.position.set(t.kind==='side'?t.gx:0,t.y,t.kind==='side'?t.gz:0);
-  heldMark.scale.setScalar(p.r*1.4);
+  heldMark.scale.setScalar(p.r*(d.w||1)*1.4);
 }
 // Teil wirklich ansetzen
 function placeHeld(){
@@ -3417,15 +3569,19 @@ function placeHeld(){
     vabWarnEl.textContent='Zeig mit dem Teil auf die Rakete – dann rastet es ein (grüner Ring) und der Klick setzt es fest.';
     return false;
   }
-  const t=heldTargetInfo,p=PARTS[heldId];
+  const t=heldTargetInfo,d=heldDims;
   if(t.kind==='side'){
     if(!design[t.di])return false;
-    const en=entryOf(design[t.di]);en.side.push({id:heldId,n:newSym});design[t.di]=en;selRow=t.di;
+    const en=entryOf(design[t.di]);
+    en.side.push({id:heldId,n:heldSideN,w:d.w,l:d.l});design[t.di]=en;selRow=t.di;
   }else{
     const idx=clamp(t.idx,0,design.length);
-    design.splice(idx,0,{id:heldId,w:heldDims.w,l:heldDims.l});
+    const en=(moveOrigin&&moveOrigin.kind==='stack')?moveOrigin.entry:{id:heldId,w:d.w,l:d.l};
+    en.w=d.w;en.l=d.l;
+    design.splice(idx,0,en);
     selRow=clamp(idx,0,design.length-1);
   }
+  moveOrigin=null;                          // erfolgreich gesetzt: nichts zurückzulegen
   clearHold();
   vabRefresh();
   return true;
@@ -3439,7 +3595,7 @@ function vabResize(){
 }
 function renderVab(){
   if(!vabR)return;
-  const h=Math.max(4,vabH),d=h*.9+7,cp=Math.cos(vabPitch);
+  const h=Math.max(4,vabH),d=(h*.9+7)*vabZoom,cp=Math.cos(vabPitch);
   vabTarget.set(0,h*.5,0);
   vabCam.position.set(Math.sin(vabYaw)*cp*d,h*.5+Math.sin(vabPitch)*d+1.5,Math.cos(vabYaw)*cp*d);
   vabCam.lookAt(vabTarget);vabCam.updateMatrixWorld();
@@ -3474,6 +3630,11 @@ let vabPX0=0, vabPY0=0, vabMoved=false;
 vabView.addEventListener('pointerdown',e=>{
   vabPX=e.clientX;vabPY=e.clientY;vabPX0=e.clientX;vabPY0=e.clientY;vabMoved=false;
   if(heldId&&e.button===2){clearHold();return;}          // Rechtsklick legt das Teil zurück
+  if(e.button===2||e.button===1){                        // Rechts/Mitte ziehen dreht die Vorschau
+    vabDrag=true;
+    if(vabView.setPointerCapture)vabView.setPointerCapture(e.pointerId);
+    return;
+  }
   if(strutMode&&vabModel){                       // Klick auf die Rakete setzt einen Streben-Punkt
     const r=vabView.getBoundingClientRect();
     vabNdc.x=((e.clientX-r.left)/r.width)*2-1;
@@ -3487,10 +3648,29 @@ vabView.addEventListener('pointerdown',e=>{
       vabRefresh();return;
     }
   }
+  if(!heldId&&vabModel&&e.button!==2){
+    const hit=vabPickAt(e.clientX,e.clientY);
+    if(hit){                                     // Teil getroffen: auswählen, Ziehen nimmt es auf
+      selRow=hit.di;
+      pickPending={hit,x0:e.clientX,y0:e.clientY};
+      vabRefresh();
+      return;
+    }
+  }
   vabDrag=true;
   if(vabView.setPointerCapture)vabView.setPointerCapture(e.pointerId);
 });
 vabView.addEventListener('pointermove',e=>{
+  if(pickPending){
+    if(Math.abs(e.clientX-pickPending.x0)+Math.abs(e.clientY-pickPending.y0)>6){
+      const hit=pickPending.hit;pickPending=null;
+      if(beginMove(hit)){                        // Ziehen nimmt das gebaute Teil auf
+        if(vabView.setPointerCapture)vabView.setPointerCapture(e.pointerId);
+        updateHold(e.clientX,e.clientY);
+      }
+    }
+    return;
+  }
   if(heldId){
     if(vabDrag){
       if(Math.abs(e.clientX-vabPX0)+Math.abs(e.clientY-vabPY0)>5)vabMoved=true;
@@ -3510,20 +3690,33 @@ vabView.addEventListener('pointermove',e=>{
   vabPX=e.clientX;vabPY=e.clientY;
 });
 vabView.addEventListener('pointerup',e=>{
+  pickPending=null;
   vabDrag=false;
   if(!heldId)return;
   if(!vabMoved){
     // Was der Spieler einrasten sieht, wird auch gesetzt – nur ohne Hover (Touch) erst noch einrasten
     if(!heldTargetInfo)updateHold(e.clientX,e.clientY);
-    placeHeld();
+    if(!placeHeld()&&moveOrigin)clearHold();     // Verschieben ohne Ziel: zurück an den alten Platz
   }else updateHold(e.clientX,e.clientY);
 });
-vabView.addEventListener('pointercancel',()=>{vabDrag=false;});
+vabView.addEventListener('pointercancel',()=>{
+  pickPending=null;vabDrag=false;
+  if(heldId)clearHold();                      // Abbruch: Teil zurücklegen bzw. an seinen Platz
+});
 vabView.addEventListener('pointerleave',()=>{
   if(heldGhost)heldGhost.visible=false;
   if(heldMark)heldMark.visible=false;
 });
-vabView.addEventListener('contextmenu',e=>{if(heldId){e.preventDefault();clearHold();}});
+vabView.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  if(heldId)clearHold();                                 // Rechtsklick legt das Teil zurück
+});
+// Mausrad zoomt die Vorschau (näher heran an die Rakete)
+vabView.addEventListener('wheel',e=>{
+  e.preventDefault();
+  vabZoom=clamp(vabZoom*Math.pow(1.0016,e.deltaY),.4,2.4);
+},{passive:false});
+vabView.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
 document.getElementById('vabUndo').addEventListener('click',()=>{
   if(strutMode&&designStruts.length){designStruts.pop();vabRefresh();return;}
   if(design.length){design.pop();vabRefresh();}
@@ -3542,6 +3735,9 @@ if(location.search.includes('debug')) window.__dbg={TR3,clearings,get veh(){retu
   addStrut(a,b,n){pushStruts(a,b,n);if(vabOpen)vabRefresh();},
   holdPart,placeHeld,clearHold,vabPickAt,
   get held(){return heldId;},
+  get move(){return moveOrigin?{kind:moveOrigin.kind,idx:moveOrigin.idx,di:moveOrigin.di,si:moveOrigin.si,id:moveOrigin.kind==='stack'?moveOrigin.entry.id:moveOrigin.item.id}:null;},
+  beginMoveAt(x,y){const h=vabPickAt(x,y);return h?{ok:beginMove(h),di:h.di,si:h.si}:{ok:false};},
+  pickAtXY(x,y){const h=vabPickAt(x,y);return h?{di:h.di,si:h.si,y:+h.point.y.toFixed(2)}:null;},
   get heldTarget(){return heldTargetInfo?{kind:heldTargetInfo.kind,idx:heldTargetInfo.idx,di:heldTargetInfo.di,y:+heldTargetInfo.y.toFixed(2)}:null;},
   get ghost(){return heldGhost?{visible:heldGhost.visible,x:+heldGhost.position.x.toFixed(2),y:+heldGhost.position.y.toFixed(2),z:+heldGhost.position.z.toFixed(2)}:null;},
   get spans(){return vabSpans.map(s=>s?{y0:+s.y0.toFixed(2),y1:+s.y1.toFixed(2)}:null);},
