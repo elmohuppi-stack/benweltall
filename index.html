@@ -233,6 +233,9 @@ body.vabdrag .vabPart{opacity:.6}
   <b>F</b> aussteigen (gelandet)<br>
   <b>N</b> Notruf: zurück nach Hause
   </div>
+  <b>Klick</b> Maus einfangen<br>
+  <b>Maus</b> links / rechts = drehen wie A / D<br>
+  <b>Esc / H</b> Hilfe, gibt die Maus frei
   </div>
   <label class="helpOpt"><input type="checkbox" id="keysOpt" checked> Große Tasten links anzeigen</label>
   <a class="back" href="../../index.html">Zur Spieleübersicht ↗</a>
@@ -468,20 +471,26 @@ Object.assign(sun.shadow.camera,{left:-SHADOW_SIZE,right:SHADOW_SIZE,top:SHADOW_
 sun.shadow.camera.updateProjectionMatrix();
 // Kleine Versätze gegen Streifen (Acne) und gegen abgelöste Schatten – vorher war beides zu groß,
 // dadurch stand der Schatten bei flacher Sonne neben dem Fahrzeug.
-sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.025;
+sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
 // Schatten stabil halten: Ziel und Licht rasten auf das Texel-Raster der Schattenkarte ein.
 // Ohne das verschiebt sich die Karte bei jeder kleinen Bewegung um Bruchteile eines Texels und
 // alle Schattenkanten kriechen und flimmern.
-const _lx=new V(), _ly=new V(), _lz=new V(), _st=new V();
+const _lx=new V(), _ly=new V(), _lz=new V(), _st=new V(), _rel=new V();
+// Die Sonne wandert ständig ein kleines Stück. Würde die Schattenkamera jedes Mal mitdrehen, verschöbe sich das Raster
+// und alle Schatten flimmerten. Darum dreht sie nur in kleinen Stufen und rastet an einem Ankerpunkt in der Nähe ein.
+const shadowDir=new V(), shadowAnchor=new V(1e12,0,0);
 function placeSun(target){
   _lz.copy(SUN).normalize();                       // Richtung zur Sonne = Blickrichtung der Schattenkamera rückwärts
+  if(shadowDir.distanceToSquared(_lz)>9e-6||target.distanceToSquared(shadowAnchor)>1e4){shadowDir.copy(_lz);shadowAnchor.copy(target);}
+  _lz.copy(shadowDir);
   _lx.crossVectors(UP,_lz);                        // Achsen der Schattenkamera (wie THREE.LookAt sie bildet)
   if(_lx.lengthSq()<1e-8)_lx.set(1,0,0);
   _lx.normalize();_ly.crossVectors(_lz,_lx).normalize();
   const texel=(2*SHADOW_SIZE)/sun.shadow.mapSize.x;
-  const a=Math.round(target.dot(_lx)/texel)*texel, b=Math.round(target.dot(_ly)/texel)*texel, c=target.dot(_lz);
-  _st.copy(_lx).multiplyScalar(a).addScaledVector(_ly,b).addScaledVector(_lz,c);
+  _rel.copy(target).sub(shadowAnchor);
+  const a=Math.round(_rel.dot(_lx)/texel)*texel, b=Math.round(_rel.dot(_ly)/texel)*texel, c=_rel.dot(_lz);
+  _st.copy(shadowAnchor).addScaledVector(_lx,a).addScaledVector(_ly,b).addScaledVector(_lz,c);
   sun.target.position.copy(_st);
   sun.position.copy(_st).addScaledVector(_lz,200);
   sun.target.updateMatrixWorld();
@@ -1371,14 +1380,15 @@ function buildRunway(){
       const b=k*4;idxS.push(b,b+1,b+4,b+1,b+5,b+4, b+2,b+6,b+3,b+3,b+6,b+7);}
   }
   runwayGroup=new THREE.Group();
-  const gt=new THREE.BufferGeometry();gt.setAttribute('position',new THREE.Float32BufferAttribute(top,3));gt.setAttribute('uv',new THREE.Float32BufferAttribute(topUv,2));gt.setIndex(idxT);gt.computeVertexNormals();
+  const o=padPointDir(RW_X,(RW_Z0+RW_Z1)/2,new V()).multiplyScalar(HOME.R);runwayGroup.position.copy(o);   // Punkte relativ zur Bahnmitte (Genauigkeit)
+  const gt=new THREE.BufferGeometry();gt.setAttribute('position',new THREE.Float32BufferAttribute(top,3));gt.setAttribute('uv',new THREE.Float32BufferAttribute(topUv,2));gt.translate(-o.x,-o.y,-o.z);gt.setIndex(idxT);gt.computeVertexNormals();
   const mt=new THREE.Mesh(gt,new THREE.MeshLambertMaterial({map:runwayTex,side:THREE.DoubleSide}));mt.receiveShadow=true;runwayGroup.add(mt);
-  const gs=new THREE.BufferGeometry();gs.setAttribute('position',new THREE.Float32BufferAttribute(side,3));gs.setIndex(idxS);gs.computeVertexNormals();
+  const gs=new THREE.BufferGeometry();gs.setAttribute('position',new THREE.Float32BufferAttribute(side,3));gs.translate(-o.x,-o.y,-o.z);gs.setIndex(idxS);gs.computeVertexNormals();
   runwayGroup.add(new THREE.Mesh(gs,new THREE.MeshLambertMaterial({color:0x8e939c,side:THREE.DoubleSide})));
   // Randlichter
   const lights=new THREE.InstancedMesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshBasicMaterial({color:0xffd84a}),2*Math.ceil(n/5));
   let li=0;const m=new THREE.Matrix4();
-  for(let k=0;k<n;k+=5)for(const s of [-RW_W-.4,RW_W+.4]){padPointDir(RW_X+s,RW_Z0+k*RW_STEP,d);m.makeTranslation(d.x*(HOME.R+rwH[k]+.2),d.y*(HOME.R+rwH[k]+.2),d.z*(HOME.R+rwH[k]+.2));lights.setMatrixAt(li++,m);}
+  for(let k=0;k<n;k+=5)for(const s of [-RW_W-.4,RW_W+.4]){padPointDir(RW_X+s,RW_Z0+k*RW_STEP,d);m.makeTranslation(d.x*(HOME.R+rwH[k]+.2)-o.x,d.y*(HOME.R+rwH[k]+.2)-o.y,d.z*(HOME.R+rwH[k]+.2)-o.z);lights.setMatrixAt(li++,m);}
   lights.count=li;runwayGroup.add(lights);
   scene.add(runwayGroup);
   runwayReady=true;
@@ -1501,7 +1511,9 @@ function resetPlane(){
 // Ein feines Gitter (480 × 480 m) mit Bäumen und Steinen. Es wandert mit, sobald man sich 70 m entfernt.
 const PATCH_S=240, PATCH_N=120, CELL=7;
 const patchGroup=new THREE.Group();scene.add(patchGroup);
-const patch={pl:null,c:new V(),t1:new V(),t2:new V(),on:false};
+const patch={pl:null,c:new V(),t1:new V(),t2:new V(),off:new V(),on:false};
+// Punkte und Bäume stehen relativ zur Gebietsmitte: mit vollen 600 km pro Koordinate rechnet die Grafikkarte zu grob, alles zittert.
+function placePatch(){const pl=patch.pl;patchGroup.quaternion.copy(pl.q||_q.identity());patchGroup.position.copy(patch.off).applyQuaternion(patchGroup.quaternion).add(pl.c);}
 // Bäume zum Anstoßen: Richtung (planetenlokal), Fußhöhe, Radius zu Fuß, Kronenradius, Höhe; Gitter über (u,w) im Patch
 const TREE_MAX=9000, TR3={n:0,d:new Float32Array(TREE_MAX*3),h:new Float32Array(TREE_MAX),rw:new Float32Array(TREE_MAX),rc:new Float32Array(TREE_MAX),top:new Float32Array(TREE_MAX),grid:new Map()};
 const TREE_CELL=8, TREE_SHAPE={pine:[.75,1.1,3.6],round:[.75,1.15,3.2],cactus:[.5,.6,3],crystal:[.55,.66,2.4],palm:[.25,1.6,4.9]};
@@ -1529,6 +1541,7 @@ function buildPatch(pl,d){
   const R=pl.R,N=PATCH_N,S=PATCH_S;
   if(patch.pl&&patch.pl!==pl)patch.pl.sinkU.r.value=0;
   patch.pl=pl;patch.c.copy(d);patch.on=true;
+  const off=patch.off.copy(d).multiplyScalar(R);
   const t1=patch.t1.copy(Math.abs(d.y)<.9?UP:AX).cross(d).normalize(),t2=patch.t2.crossVectors(d,t1);
   // Gitterpunkte
   const G=(N+1)*(N+1),gp=new Float32Array(G*3),gc=new Float32Array(G*3),v=new V(),o=[0,0,0];
@@ -1547,11 +1560,11 @@ function buildPatch(pl,d){
     n.subVectors(b,a).cross(tmp.subVectors(c,a)).normalize();
     let order=[i0,i1,i2];
     if(n.dot(a)<0){n.negate();order=[i0,i2,i1];}   // Vorderseite und Normale immer nach außen
-    for(const ii of order){pPos[q]=gp[ii*3];pPos[q+1]=gp[ii*3+1];pPos[q+2]=gp[ii*3+2];pCol[q]=gc[ii*3];pCol[q+1]=gc[ii*3+1];pCol[q+2]=gc[ii*3+2];pNor[q]=n.x;pNor[q+1]=n.y;pNor[q+2]=n.z;q+=3;}
+    for(const ii of order){pPos[q]=gp[ii*3]-off.x;pPos[q+1]=gp[ii*3+1]-off.y;pPos[q+2]=gp[ii*3+2]-off.z;pCol[q]=gc[ii*3];pCol[q+1]=gc[ii*3+1];pCol[q+2]=gc[ii*3+2];pNor[q]=n.x;pNor[q+1]=n.y;pNor[q+2]=n.z;q+=3;}
   };
   for(let i=0;i<N;i++)for(let j=0;j<N;j++){const p0=i*(N+1)+j,p1=p0+1,p2=p0+N+1,p3=p2+1;tri(p0,p1,p2);tri(p1,p3,p2);}
   pGeo.attributes.position.needsUpdate=pGeo.attributes.color.needsUpdate=pGeo.attributes.normal.needsUpdate=true;
-  patchGroup.position.copy(pl.c);patchGroup.visible=true;
+  placePatch();patchGroup.visible=true;
   // Bäume und Steine: feste Zellen im Raum, damit sie beim Mitwandern an derselben Stelle bleiben
   for(const k in IT)IT[k].count=0;
   TR3.n=0;TR3.grid.clear();
@@ -1570,7 +1583,7 @@ function buildPatch(pl,d){
     _q.setFromUnitVectors(UP,v).multiply(_qs.setFromAxisAngle(UP,r2*6.28));
     if(r1<pl.trees){
       if(hn<pl.treeLo||hn>pl.treeHi||!pl.kinds.length)continue;
-      _base.compose(_p.copy(v).multiplyScalar(R+h-.15),_q,_s.setScalar(.75+r3*.7));
+      _base.compose(_p.copy(v).multiplyScalar(R+h-.15).sub(off),_q,_s.setScalar(.75+r3*.7));
       const kind=pl.kinds[Math.floor(r2*pl.kinds.length)],col=pl.leafC[Math.floor(r3*pl.leafC.length)];
       if(TR3.n<TREE_MAX){
         const sc=.75+r3*.7,sh=TREE_SHAPE[kind]||[.5,1,3],i=TR3.n++;
@@ -1584,7 +1597,7 @@ function buildPatch(pl,d){
       else if(kind==='palm'){putPart(IT.trunk,2.1,.8,3,.8,pl.trunkC);putPart(IT.ball,4.3,1.4,.42,1.4,col);}
     }else{
       if(pl.water&&!pl.water.frozen&&hn<.6)continue;
-      _base.compose(_p.copy(v).multiplyScalar(R+h),_q,_s.set(.6+r3,.4+r2*.6,.6+r1*3));
+      _base.compose(_p.copy(v).multiplyScalar(R+h).sub(off),_q,_s.set(.6+r3,.4+r2*.6,.6+r1*3));
       putPart(IT.rock,0,1,1,1,pl.rockC);
     }
   }
@@ -1851,7 +1864,19 @@ function setKey(e,on){const k=map[e.code];if(!k)return;e.preventDefault();keys[k
 const helpEl=document.getElementById('help'), keysOpt=document.getElementById('keysOpt');
 let helpOpen=false;
 function releaseKeys(){for(const k in keys)keys[k]=false;document.querySelectorAll('.k').forEach(x=>x.classList.remove('on'));}
+// Maus einfangen (Klick ins Spiel): links/rechts dreht wie A/D. Esc gibt sie frei und zeigt die Hilfe.
+let mouseAng=0, mouseAxis=0, relock=false, helpAt=0;     // mouseAng: noch nicht ausgeführte Drehung, + = links
+const locked=()=>document.pointerLockElement===renderer.domElement;
+function lockMouse(){
+  try{const r=renderer.domElement.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}
+}
+function freeMouse(){relock=locked();if(relock)document.exitPointerLock();}
+document.addEventListener('pointerlockchange',()=>{
+  mouseAng=mouseAxis=0;
+  if(!locked()&&!helpOpen&&!vabOpen){setHelp(true);relock=true;}
+});
 function setHelp(open){
+  if(open){freeMouse();helpAt=performance.now();}
   helpOpen=open;helpEl.classList.toggle('hide',!open);releaseKeys();
   if(document.activeElement)document.activeElement.blur();      // sonst löst die Leertaste den Knopf erneut aus
   if(open&&thrustGain)thrustGain.gain.setTargetAtTime(0,AC.currentTime,.05);
@@ -1860,17 +1885,22 @@ function showKeys(on){keysOpt.checked=on;document.getElementById('keys').classLi
 try{showKeys(localStorage.getItem('benweltall.keys')!=='0');}catch(e){}
 keysOpt.addEventListener('change',()=>{showKeys(keysOpt.checked);try{localStorage.setItem('benweltall.keys',keysOpt.checked?'1':'0');}catch(e){}});
 document.getElementById('helpBtn').addEventListener('click',()=>setHelp(true));
-document.getElementById('helpClose').addEventListener('click',()=>setHelp(false));
-helpEl.addEventListener('click',e=>{if(e.target===helpEl)setHelp(false);});
+function closeHelp(){setHelp(false);if(relock)lockMouse();}
+document.getElementById('helpClose').addEventListener('click',closeHelp);
+helpEl.addEventListener('click',e=>{if(e.target===helpEl)closeHelp();});
 addEventListener('keydown',e=>{
-  if(helpOpen){if(e.code==='Escape'||e.code==='KeyH'){e.preventDefault();setHelp(false);}return;}
+  if(helpOpen){
+    if(e.code==='KeyH'){e.preventDefault();closeHelp();}
+    else if(e.code==='Escape'&&!e.repeat&&performance.now()-helpAt>300){e.preventDefault();setHelp(false);}   // Maus bleibt frei
+    return;
+  }
   if(vabOpen){                                  // in der Montagehalle gehört die Tastatur der Halle
     e.preventDefault();
     if(e.code==='Escape'&&heldId){clearHold();return;}       // erst das Teil zurücklegen
     if(e.code==='Escape'||e.code==='KeyB'||e.code==='Enter') closeVab();
     return;
   }
-  if(e.code==='KeyH'&&!e.repeat&&!e.metaKey&&!e.ctrlKey){setHelp(true);return;}
+  if((e.code==='KeyH'||e.code==='Escape')&&!e.repeat&&!e.metaKey&&!e.ctrlKey){setHelp(true);return;}
   capsEvt(e);
   if(e.code==='Tab')e.preventDefault();
   if(!e.repeat){
@@ -1917,12 +1947,21 @@ addEventListener('wheel',e=>{
   else orbit(-e.deltaX,-e.deltaY);
 },{passive:false});
 renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragX=e.clientX;dragY=e.clientY;});
-addEventListener('pointermove',e=>{if(!dragging)return;orbit(e.clientX-dragX,e.clientY-dragY);dragX=e.clientX;dragY=e.clientY;});
+renderer.domElement.addEventListener('click',()=>{if(!locked())lockMouse();});
+addEventListener('pointermove',e=>{
+  if(locked()){
+    const dx=clamp(e.movementX,-200,200),dy=clamp(e.movementY,-200,200);
+    if(dragging||mapOn)orbit(dx,dy);                       // mit gedrückter Taste (und auf der Karte): Kamera drehen
+    else mouseAng=clamp(mouseAng-dx*.004,-1.2,1.2);
+    return;
+  }
+  if(!dragging)return;orbit(e.clientX-dragX,e.clientY-dragY);dragX=e.clientX;dragY=e.clientY;
+});
 addEventListener('pointerup',()=>{dragging=false;});
 renderer.domElement.addEventListener('dblclick',()=>{if(mapOn){mapFace();mapDist=mapDefault(mapTgt);}else orbYaw=orbPitch=0;});
 const start=document.getElementById('start');
-start.addEventListener('click',()=>{start.classList.add('hide');window.focus();initAudio();if(AC&&AC.state==='suspended')AC.resume();});
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);updatePtScale();if(vabOpen)vabResize();else if(helpOpen)renderer.render(scene,cam);});
+start.addEventListener('click',e=>{if(e.target.closest('a'))return;start.classList.add('hide');window.focus();lockMouse();initAudio();if(AC&&AC.state==='suspended')AC.resume();});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);updatePtScale();if(vabOpen)vabResize();else if(helpOpen)renderScene();});
 
 // ---------- Anzeigen ----------
 const zone=document.getElementById('zone'), zoneTxt=zone.querySelector('span');
@@ -2142,7 +2181,8 @@ function updateWalk(dt,now){
   const inWater=cur.water&&!cur.water.frozen&&P.h<-.2;
   const speed=(keys.run?14:7)*(inWater?.55:1);
   const turn=(keys.a?1:0)-(keys.d?1:0);
-  if(turn) P.f.applyAxisAngle(P.p,turn*2.4*dt);
+  if(turn||mouseAng) P.f.applyAxisAngle(P.p,turn*2.4*dt+mouseAng);
+  mouseAng=0;
   const move=(keys.w?1:0)-(keys.s?1:0);
   if(move){
     axis.crossVectors(P.p,P.f).normalize();
@@ -2333,7 +2373,7 @@ function updateRocket(dt){
   }
   if(!apOn&&!v.landed){
     // W Nase runter, S Nase hoch, A/D oder Q/E links/rechts (aus Sicht der Kamera hinter der Rakete)
-    const pitch=(keys.w?1:0)-(keys.s?1:0), side=((keys.a||keys.q)?1:0)-((keys.d||keys.e)?1:0);
+    const pitch=(keys.w?1:0)-(keys.s?1:0), side=clamp(((keys.a||keys.q)?1:0)-((keys.d||keys.e)?1:0)+mouseAxis,-1,1);
     if(pitch) v.q.multiply(qTmp.setFromAxisAngle(AX,pitch*TURN*dt));
     if(side) v.q.multiply(qTmp.setFromAxisAngle(AZ,-side*TURN*dt));
     v.q.normalize();nose.set(0,1,0).applyQuaternion(v.q);
@@ -2478,7 +2518,7 @@ function updatePlane(dt){
   }
   if(v.landed){
     const fwd=vz.set(0,0,1).applyQuaternion(v.q);fwd.addScaledVector(up,-fwd.dot(up)).normalize();
-    const steer=(keys.a||keys.q?1:0)-(keys.d||keys.e?1:0);
+    const steer=clamp((keys.a||keys.q?1:0)-(keys.d||keys.e?1:0)+mouseAxis,-1,1);
     if(steer) fwd.applyAxisAngle(up,steer*dt*.9*clamp(18/Math.max(v.gs,1),.15,1));
     if(v.thrust){v.gs+=P_ROLL_THRUST*dt;v.fuel=Math.max(0,v.fuel-dt*.25);} else if(!v.vtol) v.gs=Math.max(0,v.gs-(2+v.gs*.3)*dt);
     // zu Hause auf der Landebahn oder am Startplatz wird aufgetankt
@@ -2508,7 +2548,7 @@ function updatePlane(dt){
   if(v.vtol){updateVtol(dt,pl,up);return;}
   // in der Luft
   // W/S Nase runter/hoch, A/D nach links/rechts fliegen (Seitenruder), Q/E nach links/rechts rollen
-  const pitch=(keys.w?1:0)-(keys.s?1:0), yaw=(keys.a?1:0)-(keys.d?1:0), roll=(keys.q?1:0)-(keys.e?1:0);
+  const pitch=(keys.w?1:0)-(keys.s?1:0), yaw=clamp((keys.a?1:0)-(keys.d?1:0)+mouseAxis,-1,1), roll=(keys.q?1:0)-(keys.e?1:0);
   if(pitch) v.q.multiply(qTmp.setFromAxisAngle(AX,pitch*1.1*dt));
   if(yaw) v.q.multiply(qTmp.setFromAxisAngle(AY,yaw*.9*dt));
   if(roll) v.q.multiply(qTmp.setFromAxisAngle(AZ,-roll*1.8*dt));
@@ -2554,7 +2594,7 @@ function updateVtol(dt,pl,up){
   if(yaw) fwd.applyAxisAngle(up,yaw*1.2*dt);
   const left=vx.crossVectors(up,fwd);
   // Lage weich waagerecht ziehen (leicht in Flugrichtung geneigt)
-  const fb=(keys.w?1:0)-(keys.s?1:0), lr=(keys.a?1:0)-(keys.d?1:0), ud=(keys.run?1:0)-(keys.down?1:0);
+  const fb=(keys.w?1:0)-(keys.s?1:0), lr=clamp((keys.a?1:0)-(keys.d?1:0)+mouseAxis,-1,1), ud=(keys.run?1:0)-(keys.down?1:0);
   basisQ(tgtQ,left,up,fwd);
   tgtQ.multiply(qTmp.setFromAxisAngle(AX,fb*.1)).multiply(qTmp.setFromAxisAngle(AZ,-lr*.1));
   v.q.slerp(tgtQ,1-Math.exp(-dt*3)).normalize();
@@ -2899,7 +2939,7 @@ function carryAt(pl,p,vel,q,force){
 function updateOrbits(dt){
   orbT+=dt;setOrbits(false);
   for(const pl of PLANETS)if(pl.group){pl.group.position.copy(pl.c);pl.group.quaternion.copy(pl.q);}
-  if(patch.pl){patchGroup.position.copy(patch.pl.c);patchGroup.quaternion.copy(patch.pl.q);}
+  if(patch.pl)placePatch();
   // Fahrzeuge: am Boden und in der Nähe drehen sie mit dem Planeten mit, weiter draußen nur mitgeschoben
   for(const v of VEH){
     if(!v.alive)continue;
@@ -2931,6 +2971,9 @@ function frame(now){
   updateOrbits(dt);
   const pressedE=wantE;
   let bob=0;
+  if(mode!=='walk'){                              // im Flug wird aus der Mausbewegung ein Ausschlag wie bei A/D
+    mouseAxis=clamp(mouseAng/(2*dt||1),-1,1);mouseAng=(mouseAng-mouseAxis*2*dt)*Math.exp(-dt*5);
+  }else mouseAxis=0;
   if(mode==='walk') bob=updateWalk(dt,now);
   else if(mode==='board') updateBoard(dt,now);
   else if(mode==='fly'){
@@ -3083,7 +3126,16 @@ function frame(now){
   const zp=mode==='walk'||mode==='board'?P.p:tmp.copy(focus).sub(fpl.c).normalize();
   const s=zp.dot(SUN), z=s>.08?'Tagseite':s<-.08?'Nachtseite':'Dämmerung';
   if(z!==zoneState){zoneState=z;zoneTxt.textContent=z;zone.classList.toggle('night',s<-.08);}
+  renderScene();
+}
+// Die Grafikkarte rechnet nur mit etwa 7 Stellen. Zum Zeichnen rückt darum die ganze Welt so, dass die Kamera im Nullpunkt steht.
+const renderO=new V();
+function renderScene(){
+  renderO.copy(cam.position);
+  scene.position.copy(renderO).negate();cam.position.set(0,0,0);
   renderer.render(scene,cam);
+  scene.position.set(0,0,0);cam.position.copy(renderO);cam.updateMatrixWorld();
+  scene.updateMatrixWorld(true);        // Weltmatrizen wieder unverschoben: das Spiel rechnet mit localToWorld
 }
 // ---------- Flaggen ----------
 // Auf jedem fremden Planeten kann man mit F eine Flagge setzen. Sie steht fest und wandert mit dem Planeten.
@@ -3647,7 +3699,7 @@ function openVab(){
   if(mode==='fly'){hint('Erst landen, dann bauen!');hintTimer=2;return;}
   if(mode!=='walk')return;
   if(cur!==HOME){hint('Die Montagehalle steht auf <b>Mein Planet</b>.');hintTimer=2.5;return;}
-  vabOpen=true;vabEl.classList.remove('hide');hint('');
+  vabOpen=true;freeMouse();vabEl.classList.remove('hide');hint('');
   strutMode=false;strutA=null;clearHold(false);
   buildPalette(true);vabRefresh();vabResize();
 }
@@ -3655,6 +3707,7 @@ function closeVab(){
   if(!vabOpen)return;
   clearHold(false);
   vabOpen=false;vabEl.classList.add('hide');
+  if(relock)lockMouse();
 }
 function applyDesign(){
   if(building){vabWarnEl.textContent='Die Welt wird noch gebaut … gleich noch einmal klicken.';return;}

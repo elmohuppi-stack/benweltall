@@ -12,7 +12,9 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 
 ## Steuerung
 
-Im Spiel zeigt **H** (oder der Knopf „H Hilfe“ oben rechts) die Tastenbelegung passend zu Figur, Rakete, SSTO oder VTOL. Solange das Panel offen ist, steht das Spiel still; **Esc** oder **H** schließt es. Dort lassen sich auch die großen Tasten unten links ausblenden (bleibt im Browser gespeichert), und ein Knopf führt zur Spieleübersicht.
+**Maus:** Ein Klick ins Spiel fängt die Maus ein; links/rechts bewegen dreht dann wie A/D (zu Fuß und im Flug). Mit gedrückter Taste dreht die Bewegung die Kamera. **Esc** gibt die Maus frei.
+
+Im Spiel zeigt **Esc** oder **H** (oder der Knopf „H Hilfe“ oben rechts) die Tastenbelegung passend zu Figur, Rakete, SSTO oder VTOL. Solange das Panel offen ist, steht das Spiel still; **Esc** oder **H** schließt es. Dort lassen sich auch die großen Tasten unten links ausblenden (bleibt im Browser gespeichert), und ein Knopf führt zur Spieleübersicht.
 
 **Zu Fuß**
 
