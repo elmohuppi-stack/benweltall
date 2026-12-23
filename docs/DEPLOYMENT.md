@@ -21,7 +21,7 @@ Regeln der Spielesammlung:
 
 1. Nichts von fremden Servern laden. Bibliotheken und Schriften liegen in `games/vendor/`. Dafür setzt nginx schon einen Cache von 30 Tagen.
 2. Auf Start- und Game-Over-Bildschirm: „← Alle Spiele“, Impressum (absolut `https://elmarhepp.de/impressum`) und Datenschutz (`datenschutz.html` der Sammlung).
-3. `localStorage`-Schlüssel in `datenschutz.html` eintragen. Benweltall speichert nichts, hier ist also nichts zu tun.
+3. `localStorage`-Schlüssel in `datenschutz.html` eintragen. Benweltall speichert `benweltall.keys` (große Tasten ein/aus).
 4. Spiel in die Tabelle der `README.md` der Sammlung eintragen.
 
 `../home` braucht **keine** Änderung. Die Startseite `elmarhepp.de` verlinkt die Spielesammlung schon als ein Projekt (`projects.json`, „Spielesammlung“), einzelne Spiele stehen dort nicht. Oliversum hat dort auch keinen eigenen Eintrag.

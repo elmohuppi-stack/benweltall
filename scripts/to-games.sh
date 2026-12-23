@@ -19,12 +19,15 @@ TARGET="$GAMES/benweltall"
 test -d "$GAMES/vendor" || { echo "❌ $GAMES/vendor fehlt – Abbruch." >&2; exit 1; }
 
 mkdir -p "$TARGET"
-sed -e 's#"vendor/#"../vendor/#g' -e 's#"icons/#"../icons/#g' index.html > "$TARGET/index.html"
+# Der umami-Zähler (eigene Instanz) gehört nur in die Sammlung, nicht in die lokale Datei.
+UMAMI='  <script defer src="https://umami.elmarhepp.de/script.js" data-website-id="7c20d2bb-6988-409a-9a8d-e24ab888f55d"></script>'
+sed -e 's#"vendor/#"../vendor/#g' -e 's#"icons/#"../icons/#g' index.html |
+  awk -v umami="$UMAMI" '$0=="</head>"{print umami; print "  </head>"; n++; next} {print} END{exit n!=1}' > "$TARGET/index.html"
 cp vendor/three-r128.min.js "$GAMES/vendor/"
 cp icons/benweltall.svg "$GAMES/icons/"
 
-# Keine fremden Server (Regel der Spielesammlung): nur Impressum ist absolut verlinkt.
-if grep -nE '(src|href)="https?://' "$TARGET/index.html" | grep -v 'elmarhepp.de/impressum'; then
+# Keine fremden Server (Regel der Spielesammlung): absolut sind nur Impressum und der eigene Zähler.
+if grep -nE '(src|href)="https?://' "$TARGET/index.html" | grep -vE 'https://(elmarhepp\.de/impressum|umami\.elmarhepp\.de/)'; then
   echo "❌ index.html lädt etwas von fremden Servern – Abbruch." >&2
   exit 1
 fi

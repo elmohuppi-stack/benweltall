@@ -12,6 +12,8 @@ Die Links „← Alle Spiele“ und „Datenschutz“ im Startbild zeigen auf di
 
 ## Steuerung
 
+Im Spiel zeigt **H** (oder der Knopf „H Hilfe“ oben rechts) die Tastenbelegung passend zu Figur, Rakete, SSTO oder VTOL. Solange das Panel offen ist, steht das Spiel still; **Esc** oder **H** schließt es. Dort lassen sich auch die großen Tasten unten links ausblenden (bleibt im Browser gespeichert), und ein Knopf führt zur Spieleübersicht.
+
 **Zu Fuß**
 
 | Taste | Wirkung |
@@ -82,7 +84,7 @@ Die Standardrakete ist 9,1 hoch, hat zwei Stufen, Schub 38 und 110 Sekunden Trei
 
 **Seitlichen Trenner benutzen:** Setz unter „Seitlich“ einen **Seitlichen Trenner** an die Zeile, an der der Booster hängen soll – er wird automatisch ganz unten in der Seitenkette einsortiert (darüber Triebwerk, Tank, Spitze). **Jeder Booster mit Trenner ist seine eigene Stufe:** Im Flug wirft die **Leertaste** sie nacheinander ab – erst alle seitlichen Booster (der erste Druck den einen, der nächste den anderen, jeweils mit Schub und Tank; die Anzeige sagt, wie viele noch hängen), danach die Kernstufe. Ohne Trenner bleibt der Booster für immer an seiner Stufe. In der Stapel-Liste markiert ein ✂️ die Zeilen mit abwerfbaren Boostern.
 
-**Navball (Kurskugel, unten links – immer sichtbar):** Blauer Himmel, brauner Boden, **weißer Horizont** und eine **Leiter alle 10°**, dazu die **Kurszahlen N / O / S / W** (bzw. 30, 60, …) am Horizont und oben ein gelber Zeiger für „oben“. Das gelbe Kreuz in der Mitte ist die Nase, unten steht der Kurs (**HDG 000°**), oben die Steigung. Marken: **prograd** (grüner Kreis mit Punkt), **retrograde** (Kreis mit Kreuz), **radial** (blauer Punkt) und das **Ziel** (lila Raute). Im Flug zeigt die Kugel das Fahrzeug, zu Fuß die Blickrichtung der Figur. Das Tastenfeld sitzt darüber.
+**Navball (Kurskugel, unten links – immer sichtbar):** Blauer Himmel, brauner Boden, **weißer Horizont** und eine **Leiter alle 10°**, dazu die **Kurszahlen N / O / S / W** (bzw. 30, 60, …) am Horizont und oben ein gelber Zeiger für „oben“. Das gelbe Kreuz in der Mitte ist die Nase, unten steht der Kurs (**HDG 000°**), oben die Steigung. Marken: **prograd** (grüner Kreis mit Punkt), **retrograde** (Kreis mit Kreuz), **radial** (blauer Punkt) und das **Ziel** (lila Raute). Im Flug zeigt die Kugel das Fahrzeug, zu Fuß die Blickrichtung der Figur. Das Tastenfeld sitzt darüber (im Hilfe-Panel ausblendbar).
 
 **Karte (Taste M, wie in KSP):** Die Kamera fliegt weit hinaus. Die orange Linie zeigt, wohin das Fahrzeug ohne Schub fliegt. **Ap** ist der höchste und **Pe** der tiefste Punkt der Umlaufbahn, 💥 zeigt eine Einschlagstelle. Mit einem Ziel (🎯 oder Autopilot) zeigt die Karte die nächste Annäherung und wo der Zielplanet dann steht. **Tab** wechselt die Mitte: Fahrzeug, die Planeten, die Sonne. Ziehen dreht, das Mausrad zoomt, Doppelklick stellt zurück. Steuern geht in der Karte weiter.
 

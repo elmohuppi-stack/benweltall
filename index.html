@@ -65,8 +65,23 @@ canvas{display:block}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .plabel{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000,0 0 10px #000;margin:-28px 0 0 -40px;padding-left:14px}
 .plabel::before{content:'';position:absolute;left:0;top:7px;width:8px;height:8px;border-radius:50%;border:2px solid #ffd84a}
-#help{bottom:14px;right:14px;font-size:14px;line-height:1.55;opacity:.92}
-#help b{color:#ffd84a;display:inline-block;min-width:68px}
+#helpBtn{position:fixed;top:66px;right:14px;z-index:4;font:700 15px 'Baloo 2',system-ui,sans-serif;color:#fff;cursor:pointer;
+  background:rgba(10,14,30,.62);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:6px 14px}
+#helpBtn:hover{background:rgba(255,216,74,.25)}
+#helpBtn b{color:#ffd84a;margin-right:4px}
+#help{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:14px;background:rgba(3,4,10,.55)}
+#helpCard{display:flex;flex-direction:column;gap:12px;width:min(520px,100%);max-height:calc(100vh - 28px);box-sizing:border-box;padding:18px 20px;
+  border-radius:18px;background:rgba(14,20,44,.97);border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+#helpCard h2{margin:0;font-size:24px;line-height:1.1;color:#ffd84a}
+.helpHead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#helpBody{overflow:auto;min-height:0;font-size:15px;line-height:1.8}
+#helpBody b{color:#ffd84a;display:inline-block;min-width:110px}
+#help button,#help .back{font:700 15px 'Baloo 2',system-ui,sans-serif;color:#fff;cursor:pointer;text-align:center;text-decoration:none;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 16px}
+#help button:hover{background:rgba(255,216,74,.25)}
+#help .back{background:#ffd84a;color:#1a1a2e;border-color:#b8901c;box-shadow:0 4px 0 #b8901c;font-size:17px;padding:10px 16px;margin-bottom:4px}
+.helpOpt{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:15px}
+.helpOpt input{width:18px;height:18px;margin:0;accent-color:#ffd84a;cursor:pointer}
 #start,#busy{position:fixed;inset:0;display:grid;place-items:center;text-align:center;z-index:5}
 #start{background:radial-gradient(circle at 50% 45%,rgba(20,30,70,.55),rgba(0,0,0,.8));cursor:pointer}
 #start h1{font-size:clamp(40px,8vw,72px);margin:0;line-height:1;color:#ffd84a;text-shadow:0 4px 30px rgba(255,200,60,.5)}
@@ -145,7 +160,7 @@ body.vabdrag .vabPart{opacity:.6}
   #vab .vabBody>.vabCol{max-height:22vh}
   #vab h2{font-size:20px}#vab .vabHint{font-size:13px}
 }
-@media(max-width:600px){#help{display:none}#title{font-size:20px}}
+@media(max-width:600px){#title{font-size:20px}}
 </style>
 <div id="title" class="panel">Mein Planet<small id="info">wird gebaut …</small></div>
 <div id="zone" class="panel"><i></i><span>Tagseite</span></div>
@@ -154,7 +169,11 @@ body.vabdrag .vabPart{opacity:.6}
   <div class="k" id="kA">A<span>links</span></div><div class="k" id="kS">S<span>zurück</span></div><div class="k" id="kD">D<span>rechts</span></div>
   <div class="k wide" id="kShift">Shift<span>rennen</span></div>
 </div>
-<div id="help" class="panel">
+<button id="helpBtn" type="button"><b>H</b> Hilfe</button>
+<div id="help" class="hide" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div id="helpCard">
+  <div class="helpHead"><h2 id="helpTitle">Steuerung</h2><button id="helpClose" type="button">Schließen (Esc)</button></div>
+  <div id="helpBody">
   <div id="helpWalk">
   <b>E</b> Kran / einsteigen / SSTO<br>
   <b>B</b> Rakete bauen (Montagehalle)<br>
@@ -213,6 +232,10 @@ body.vabdrag .vabPart{opacity:.6}
   <b>C</b> Kamera wechseln<br>
   <b>F</b> aussteigen (gelandet)<br>
   <b>N</b> Notruf: zurück nach Hause
+  </div>
+  </div>
+  <label class="helpOpt"><input type="checkbox" id="keysOpt" checked> Große Tasten links anzeigen</label>
+  <a class="back" href="../../index.html">Zur Spieleübersicht ↗</a>
   </div>
 </div>
 <div id="labels"></div>
@@ -1824,13 +1847,30 @@ function capsEvt(e){
   thrLock=!thrLock;hint(thrLock?'🔒 <b>Caps Lock</b> Triebwerk bleibt an':'🔓 Dauerschub aus');hintTimer=2;
 }   // E: einsteigen / Rakete aussteigen · F: SSTO aussteigen
 function setKey(e,on){const k=map[e.code];if(!k)return;e.preventDefault();keys[k]=on;if(caps[k])document.getElementById(caps[k]).classList.toggle('on',on);}
+// Hilfe-Panel (H): hält das Spiel an, solange es offen ist
+const helpEl=document.getElementById('help'), keysOpt=document.getElementById('keysOpt');
+let helpOpen=false;
+function releaseKeys(){for(const k in keys)keys[k]=false;document.querySelectorAll('.k').forEach(x=>x.classList.remove('on'));}
+function setHelp(open){
+  helpOpen=open;helpEl.classList.toggle('hide',!open);releaseKeys();
+  if(document.activeElement)document.activeElement.blur();      // sonst löst die Leertaste den Knopf erneut aus
+  if(open&&thrustGain)thrustGain.gain.setTargetAtTime(0,AC.currentTime,.05);
+}
+function showKeys(on){keysOpt.checked=on;document.getElementById('keys').classList.toggle('hide',!on);}
+try{showKeys(localStorage.getItem('benweltall.keys')!=='0');}catch(e){}
+keysOpt.addEventListener('change',()=>{showKeys(keysOpt.checked);try{localStorage.setItem('benweltall.keys',keysOpt.checked?'1':'0');}catch(e){}});
+document.getElementById('helpBtn').addEventListener('click',()=>setHelp(true));
+document.getElementById('helpClose').addEventListener('click',()=>setHelp(false));
+helpEl.addEventListener('click',e=>{if(e.target===helpEl)setHelp(false);});
 addEventListener('keydown',e=>{
+  if(helpOpen){if(e.code==='Escape'||e.code==='KeyH'){e.preventDefault();setHelp(false);}return;}
   if(vabOpen){                                  // in der Montagehalle gehört die Tastatur der Halle
     e.preventDefault();
     if(e.code==='Escape'&&heldId){clearHold();return;}       // erst das Teil zurücklegen
     if(e.code==='Escape'||e.code==='KeyB'||e.code==='Enter') closeVab();
     return;
   }
+  if(e.code==='KeyH'&&!e.repeat&&!e.metaKey&&!e.ctrlKey){setHelp(true);return;}
   capsEvt(e);
   if(e.code==='Tab')e.preventDefault();
   if(!e.repeat){
@@ -1855,7 +1895,7 @@ addEventListener('keydown',e=>{
   setKey(e,true);
 });
 addEventListener('keyup',e=>{capsEvt(e);setKey(e,false);});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;document.querySelectorAll('.k').forEach(x=>x.classList.remove('on'));});
+addEventListener('blur',releaseKeys);
 // Kamera drehen: Touchpad mit zwei Fingern wischen oder mit Maus/Touchpad ziehen. Zoomen: Pinch (Touchpad) oder Mausrad.
 // Doppelklick stellt zurück; nach einer kurzen Pause schwenkt die Kamera von selbst zurück.
 let orbYaw=0, orbPitch=0, orbIdle=9, dragging=false, dragX=0, dragY=0;
@@ -1869,6 +1909,7 @@ function zoom(d){
   else camDist=clamp(camDist+d*.01,5,30);
 }
 addEventListener('wheel',e=>{
+  if(helpOpen){if(e.ctrlKey)e.preventDefault();return;}
   // Mausrad: grobe ganze Schritte nur in Y; Touchpad: feine Werte, oft auch in X; Pinch kommt als Rad mit Strg
   const wheel=e.deltaMode!==0||(e.deltaX===0&&Math.abs(e.deltaY)>=40&&Number.isInteger(e.deltaY));
   if(e.ctrlKey){e.preventDefault();zoom(e.deltaY*6);}
@@ -1881,7 +1922,7 @@ addEventListener('pointerup',()=>{dragging=false;});
 renderer.domElement.addEventListener('dblclick',()=>{if(mapOn){mapFace();mapDist=mapDefault(mapTgt);}else orbYaw=orbPitch=0;});
 const start=document.getElementById('start');
 start.addEventListener('click',()=>{start.classList.add('hide');window.focus();initAudio();if(AC&&AC.state==='suspended')AC.resume();});
-addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);updatePtScale();if(vabOpen)vabResize();});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);updatePtScale();if(vabOpen)vabResize();else if(helpOpen)renderer.render(scene,cam);});
 
 // ---------- Anzeigen ----------
 const zone=document.getElementById('zone'), zoneTxt=zone.querySelector('span');
@@ -2886,7 +2927,7 @@ function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000); last=now;
   if(vabOpen){renderVab();return;}
-  if(building) return;
+  if(building||helpOpen) return;
   updateOrbits(dt);
   const pressedE=wantE;
   let bob=0;
